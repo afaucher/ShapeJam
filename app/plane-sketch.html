@@ -65,6 +65,15 @@ h3{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:500}
 .layer .rl{font-size:12px;color:var(--mute)}
 .eye{min-height:32px;min-width:36px;padding:2px 6px;display:inline-grid;place-items:center;flex:none}.eye svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.eye.off{color:var(--mute)}
 .hid .tx,.hid .nm,.mk.hid input{opacity:.5}
+.msg.typing{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
+.dots{display:inline-flex;gap:4px;flex:none}.dots i{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:dot 1.2s infinite ease-in-out}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px;margin-right:4px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dots i,.spin{animation-duration:3s}}
+#composer.busy #status{display:none}
+#askBtn.busy{position:relative}#askBtn.busy::after{content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#fff;animation:dot 1.2s infinite ease-in-out}
+#claudeBusy{color:var(--acc)}
 .xb{min-height:32px;min-width:34px;padding:2px 6px;flex:none;color:var(--red)}
 .box{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:var(--bg)}
 #stage{position:relative;overflow:hidden;background:var(--view);touch-action:none}
@@ -212,7 +221,7 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <div class="sec" data-sec="ctools"><h3 class="sh">Tools Claude can use</h3><div class="sb"><ul class="tools note" id="tools"></ul></div></div>
     <div class="sec" data-sec="json"><h3 class="sh">Edit parts as JSON</h3><div class="sb"><textarea id="json" spellcheck="false"></textarea><div class="row"><button id="applyJson">Apply JSON</button></div></div></div>
     </div>
-    <div class="sec" data-sec="claude" id="claudeSec"><h3 class="sh">Claude</h3><div class="sb">
+    <div class="sec" data-sec="claude" id="claudeSec"><h3 class="sh">Claude<span class="sx" id="claudeBusy"></span></h3><div class="sb">
     <div id="chat" aria-live="polite"></div>
     <div id="composer">
     <div id="status"></div>
@@ -930,7 +939,7 @@ let askText=null;
 function markText(said){if(!said)return;for(const sen of said.split(/(?<=[.!?\n])\s+/)){const ns=[...sen.matchAll(/\[#(\d+)\]/g)].map(m=>+m[1]);if(!ns.length)continue;const t=sen.replace(/\[#\d+\]/g,'').replace(/\s+/g,' ').trim().replace(/^[,;:\-\s]+/,'').slice(0,120);if(!t)continue;
   for(const n of ns){const m=S.strokes.find(s=>s.kind==='note'&&s.mark===n);if(m&&!m.text)m.text=t;}}}
 async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const said=$('instr').value.trim();askText=said;markText(said);
-  pushChat({role:'me',text:said||'Build from my sketches.'});$('instr').value='';S.instruction='';fitBox();save();ctl=new AbortController();$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
+  pushChat({role:'me',text:said||'Build from my sketches.'});$('instr').value='';S.instruction='';fitBox();save();ctl=new AbortController();setBusy(true);$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
   try{let imgs=[],ids=[],res,assets=null;
     if(sample){const lim=await sample.limits().catch(()=>null);const maxImg=lim?.images?.maxCount||0;
       if(maxImg){imgs.push(await toBlob(shotCanvas(1280)));const ls=await layerShots(Math.min(3,maxImg-1));imgs.push(...ls.map(x=>x.blob));ids=ls.map(x=>x.p.id);}
@@ -952,7 +961,7 @@ async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const s
     $('status').textContent='';pushChat({role:'cl',fb:res.feedback||{summary:'Done.'},meta});}
   catch(e){$('status').textContent='';pushChat({role:'cl',err:e?.code==='cancelled'?'Stopped.':(CODES[e?.code]||(e?.code==='bridge'?'Your PC reported a problem: '+e.message:'Something went wrong reaching Claude. Try again.'))});
     if(said&&!$('instr').value){$('instr').value=said;S.instruction=said;fitBox();}}
-  finally{askText=null;ctl=null;$('build').disabled=!(sample||bridge?.claude?.ok);$('stop').hidden=true;$('clearChat').hidden=!S.chat?.length;save();}}
+  finally{askText=null;ctl=null;setBusy(false);$('build').disabled=!(sample||bridge?.claude?.ok);$('stop').hidden=true;$('clearChat').hidden=!S.chat?.length;save();}}
 $('build').onclick=runClaude;$('stop').onclick=()=>ctl?.abort();
 function chatHistory(){const h=(S.chat||[]).slice(0,-1).slice(-10).map(m=>m.role==='me'?'User: '+m.text.slice(0,600):m.fb?'You: '+String(m.fb.summary||'').slice(0,600):'').filter(Boolean);
   return h.length?'CONVERSATION SO FAR (oldest first; the newest message is below)\n'+h.join('\n')+'\n\n':'';}
@@ -968,9 +977,16 @@ function renderChat(scroll){const el=$('chat');if(!el)return;
   el.innerHTML=S.chat.length?S.chat.map((m,i)=>m.role==='me'?`<div class="msg me">${esc(m.text)}</div>`:
     `<div class="msg cl${m.err?' err':''}">${m.err?esc(m.err):fbHtml(m.fb||{},i===lastCl)}${m.meta?`<div class="meta">${esc(m.meta)}</div>`:''}</div>`).join(''):
     '<p class="chatEmpty">Draw on your layers, then tell Claude what you want, or just press Send to build from the sketches.</p>';
-  $('clearChat').hidden=!S.chat.length||!!ctl;
+  $('clearChat').hidden=!S.chat.length||!!ctl;typingEl();
   if(scroll!==false)el.scrollTop=el.scrollHeight;}
 function renderFb(){renderChat(false);}
+/* busy indicator: a typing bubble in the chat with what Claude is doing and for how long, plus marks on the Claude button and heading */
+let busyT=null,busy0=0;
+function busyTick(){const sec=Math.round((Date.now()-busy0)/1000),st=$('status').textContent||'Claude is working…';const tx=$('typTxt');if(tx){tx.textContent=st;$('typT').textContent=sec+' s';}
+  $('claudeBusy').innerHTML=`<span class="spin"></span>Working ${sec} s`;}
+function typingEl(){if($('typing')||!ctl)return;const d=document.createElement('div');d.id='typing';d.className='msg cl typing';d.setAttribute('role','status');d.innerHTML='<span class="dots"><i></i><i></i><i></i></span><span id="typTxt"></span><span id="typT"></span>';$('chat').appendChild(d);$('chat').scrollTop=$('chat').scrollHeight;busyTick();}
+function setBusy(on){clearInterval(busyT);$('composer').classList.toggle('busy',on);$('askBtn').classList.toggle('busy',on);$('build').textContent=on?'Working…':'Send';
+  if(on){busy0=Date.now();typingEl();busyT=setInterval(busyTick,500);}else{$('typing')?.remove();$('claudeBusy').textContent='';}}
 function fitBox(){const t=$('instr');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight+2)+'px';}
 $('instr').addEventListener('input',fitBox);
 $('instr').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();if(!$('build').disabled)runClaude();}});
