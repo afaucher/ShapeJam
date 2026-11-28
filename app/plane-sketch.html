@@ -76,10 +76,21 @@ h3{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:500}
 #live{color:var(--mute);font-style:italic;margin:2px 0}#live:empty{display:none}
 #status{font-size:13px;color:var(--mute);margin:4px 0}#status:empty{display:none}
 #sceneP{display:flex;flex-direction:column;overflow:hidden}
-#tabScene{flex:1;min-height:0;overflow:auto}
-#tabClaude{flex:1;min-height:0;display:flex;flex-direction:column}#tabClaude[hidden]{display:none}
-#cdet{flex:none;max-height:45%;overflow:auto;border-bottom:1px solid var(--line);padding-bottom:4px}
-#cdet details{margin:6px 0 4px}#cdet summary{min-height:34px;display:flex;align-items:center;color:var(--mute);font-size:13px;cursor:pointer}
+#sceneScroll{flex:1 1 0;min-height:90px;overflow:auto}
+#claudeSec{flex:none;display:flex;flex-direction:column;border-top:1px solid var(--line);min-height:0}
+#claudeSec:not(.shut){flex:1.5 1 0}
+#claudeSec>.sb{flex:1;min-height:0;display:flex;flex-direction:column}
+.phead h2.pt{flex:1}
+.mk{display:flex;gap:6px;align-items:center;padding:5px 2px;border-bottom:1px solid var(--line);border-radius:8px}
+.mk.on{background:var(--bg);outline:1px solid var(--line)}
+.mk.done{opacity:.55}.mk.done .mn{background:var(--mute)}
+.mk .mn{flex:none;background:var(--red);color:#fff;font-weight:700;font-size:12px;min-width:26px;height:22px;border-radius:11px;display:grid;place-items:center;padding:0 5px;cursor:pointer}
+.mk.lab .mn{background:var(--acc)}
+.mk input{flex:1;min-width:0;min-height:32px;font-size:13px}
+.mk button{min-height:32px;padding:2px 8px;font-size:12px}
+.pin{pointer-events:auto;cursor:pointer}.pin.lab{background:var(--acc);font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin.done{background:var(--mute);opacity:.6}.pin.on{outline:3px solid var(--ink);outline-offset:1px}
+.part .caret{min-height:28px;min-width:30px;padding:0 6px;font-size:12px}
 #chat{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px 2px}
 .msg{max-width:92%;border-radius:14px;padding:8px 11px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 .msg.me{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
@@ -110,8 +121,6 @@ td.good{color:var(--ok)}
 .part button{min-height:28px;padding:2px 8px;font-size:12px}
 .part{cursor:pointer;border-radius:8px;padding-left:4px}.part.on{background:var(--bg);outline:1px solid var(--line)}
 .part.whole .tx b{font-weight:600}
-.tabs{display:flex;flex:1;border:1px solid var(--line);border-radius:9px;overflow:hidden}
-.tabs button{flex:1;border:0;border-radius:0;min-height:36px}.tabs button.on{background:var(--ink);color:var(--panel)}
 .seg button[data-m=move].on{background:var(--acc);color:#fff}
 .rbtn{width:42px;min-height:40px;padding:2px;font-size:18px}.rbtn.on{background:var(--acc);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips button{min-height:40px}
@@ -152,18 +161,18 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <button id="home" title="Bring everything back into view">Home view</button>
     <select id="pen" title="Pen size"><option value="1.6">Fine pen</option><option value="2.6" selected>Medium pen</option><option value="4.2">Bold pen</option></select>
     <span class="grow"></span>
-    <button id="askBtn" class="primary" title="Open the Claude tab">Claude</button>
+    <button id="askBtn" class="primary" title="Open the Claude chat">Claude</button>
     <button id="fileBtn">File</button>
     <button id="tScene" class="narrow">Scene</button>
   </header>
 
 
   <aside id="toolsP">
-    <div class="rail"><button class="fold" data-fold="L" title="Show tools" aria-label="Show tools">›</button><button class="rbtn" data-rail="home" title="Home view" aria-label="Home view">⌂</button><button class="rbtn" data-rail="move" title="Move mode" aria-label="Move mode">✥</button><span class="vt">Tools</span></div>
+    <div class="rail"><button class="fold" data-fold="L" title="Show tools" aria-label="Show tools">›</button><button class="rbtn" data-rail="home" title="Home view" aria-label="Home view">⌂</button><button class="rbtn" data-rail="move" title="Move mode" aria-label="Move mode">✥</button><button class="rbtn" data-rail="flat" title="Flat view" aria-label="Flat view">▭</button><span class="vt">Tools</span></div>
     <div class="phead"><h2>Tools</h2><button class="fold" data-fold="L" title="Fold tools away" aria-label="Fold tools away">‹</button></div>
     <div class="sec" data-sec="view"><h3 class="sh">View</h3><div class="sb">
     <div class="row"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button><button data-view="angle">Angle</button></div>
-    <div class="row"><button id="face">Face selected</button><button id="lock">Lock view</button></div>
+    <div class="row"><button id="face">Face selected</button><button id="flat" title="Switch between a normal perspective view and a flat view with no perspective">Flat view</button><button id="lock">Lock view</button></div>
     </div></div>
     <div class="sec" data-sec="newlayer"><h3 class="sh">New layer</h3><div class="sb">
     <div class="row"><label>Through the centre</label><button data-add="Front">Front</button><button data-add="Side">Side</button><button data-add="Top">Top</button></div>
@@ -192,17 +201,16 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
 
   <aside id="sceneP">
     <div class="rail"><button class="fold" data-fold="R" title="Show layers and Claude" aria-label="Show layers and Claude">‹</button><div id="railLayers" class="rlist"></div><span class="vt">Scene</span></div>
-    <div class="phead"><div class="tabs" id="tabs" role="tablist"><button data-tab="scene" class="on" role="tab">Layers &amp; objects</button><button data-tab="claude" role="tab">Claude</button></div><button class="fold" data-fold="R" title="Fold away" aria-label="Fold away">›</button></div>
-    <section id="tabScene">
+    <div class="phead"><h2 class="pt">Scene</h2><button class="fold" data-fold="R" title="Fold away" aria-label="Fold away">›</button></div>
+    <div id="sceneScroll">
     <div class="sec" data-sec="objects"><h3 class="sh">Objects</h3><div class="sb"><div id="parts"></div></div></div>
+    <div class="sec" data-sec="marks"><h3 class="sh">Marks<span class="sx" id="markSum"></span></h3><div class="sb"><div id="marks"></div></div></div>
     <div class="sec" data-sec="layers"><h3 class="sh">Layers</h3><div class="sb"><div id="layerList"></div></div></div>
-    </section>
-    <section id="tabClaude" hidden>
-    <div id="cdet">
     <div class="sec" data-sec="fit"><h3 class="sh">Fit check: model vs each layer<span class="sx" id="fitSum"></span></h3><div class="sb"><div class="tbl" id="fit"></div></div></div>
     <div class="sec" data-sec="ctools"><h3 class="sh">Tools Claude can use</h3><div class="sb"><ul class="tools note" id="tools"></ul></div></div>
-    <details><summary>Edit parts as JSON</summary><textarea id="json" spellcheck="false"></textarea><div class="row"><button id="applyJson">Apply JSON</button></div></details>
+    <div class="sec" data-sec="json"><h3 class="sh">Edit parts as JSON</h3><div class="sb"><textarea id="json" spellcheck="false"></textarea><div class="row"><button id="applyJson">Apply JSON</button></div></div></div>
     </div>
+    <div class="sec" data-sec="claude" id="claudeSec"><h3 class="sh">Claude</h3><div class="sb">
     <div id="chat" aria-live="polite"></div>
     <div id="composer">
     <div id="status"></div>
@@ -210,7 +218,7 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <textarea id="instr" rows="2" placeholder="Message Claude. Ask for a change, or just press Send to build from your sketches. In Annotate mode, each mark adds [#1], [#2]… here."></textarea>
     <div class="row"><button id="mic">Talk</button><select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><span class="grow"></span><button id="clearChat" title="Start a new conversation">Clear</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
     </div>
-    </section>
+    </div></div>
   </aside>
 
 </div>
@@ -265,7 +273,8 @@ function toast(msg,ms=2600){const t=$('toast');t.textContent=msg;t.hidden=false;
 
 /* ---------- state ---------- */
 let S=blank(), mode='draw', projId=null;
-let edTool={obj:'',layer:''};
+let edTool={obj:'',layer:''},selMark=null,showDone=false,flat=false;
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 function blank(){return{name:'Untitled sketch',planes:[],strokes:[],parts:[],meshes:{},images:{},instruction:'',feedback:null,chat:[],refCode:'',active:null,seq:1,markSeq:1,modelXf:{}};}
 const uid=p=>p+(S.seq++);
 const plane=id=>S.planes.find(p=>p.id===id);
@@ -334,16 +343,17 @@ function ribbon(pts,w,closed){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(idx);return g;
 }
 function tube(wpts,w){if(wpts.length<2)return null;const pts=wpts.map(V3);return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.min(400,pts.length*3),Math.max(.4,w*.45),6,false);}
+const markOn=s=>s.kind!=='note'||!s.done||showDone;
 function strokeObj(s,live){
   if(s.kind==='draw'){const p=plane(s.plane);if(!p)return null;const g=ribbon(s.pts,s.w,s.closed&&!live);if(!g)return null;
     const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:TC.ink,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));m.matrixAutoUpdate=false;m.matrix.copy(F(p).m);return m;}
-  const g=tube(s.wpts,s.w);if(!g){const sp=new THREE.Mesh(new THREE.SphereGeometry(Math.max(1,s.w)),new THREE.MeshBasicMaterial({color:TC.red}));sp.position.copy(V3(s.wpts[0]));return sp;}
-  return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:s.kind==='surf'?TC.ink:TC.red}));
+  const g=tube(s.wpts,s.w);if(!g){const sp=new THREE.Mesh(new THREE.SphereGeometry(Math.max(1,s.w)),new THREE.MeshBasicMaterial({color:s.done?TC.mute:s.keep?TC.acc:TC.red}));sp.position.copy(V3(s.wpts[0]));return sp;}
+  return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:s.kind==='surf'?TC.ink:s.done?TC.mute:s.keep?TC.acc:TC.red}));
 }
 function rebuildScene(){
   clear(gPlanes);clear(gStrokes);
   for(const p of S.planes){if(!p.visible||(solo&&p.id!==solo))continue;drawPlane(p);}
-  for(const s of S.strokes){if(s.kind==='draw'){const p=plane(s.plane);if(!p||!p.visible||(solo&&s.plane!==solo))continue;}else if(solo)continue;const o=strokeObj(s);if(o){o.userData.sid=s.id;gStrokes.add(o);}}
+  for(const s of S.strokes){if(s.kind==='draw'){const p=plane(s.plane);if(!p||!p.visible||(solo&&s.plane!==solo))continue;}else if(solo||!markOn(s))continue;const o=strokeObj(s);if(o){o.userData.sid=s.id;gStrokes.add(o);}}
   shapeHi();
 }
 function shapeHi(){const on=S.active===MODEL&&!solo;for(const o of gModel.children)if(o.isMesh&&o.material?.emissive)o.material.emissive.set(on?TC.ink:0x000000).multiplyScalar(on?.12:1);
@@ -567,7 +577,7 @@ function liveUpdate(){clear(gLive);if(!cur||cur.kind==='erase')return;const o=st
 function eraseAt(e){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;const W=r.width,H=r.height;
   const hitS=s=>{const pts=s.kind==='draw'?(()=>{const f=F(plane(s.plane));return s.pts.map(q=>toW(f,q[0],q[1]));})():s.wpts.map(V3);
     return pts.some(P=>{const v=P.clone().project(camera);if(v.z>1)return false;return Math.hypot((v.x+1)/2*W-mx,(1-v.y)/2*H-my)<16;});};
-  const before=S.strokes.length;S.strokes=S.strokes.filter(s=>{if(s.kind==='draw'){const p=plane(s.plane);if(!p||!p.visible)return true;}return !hitS(s);});
+  const before=S.strokes.length;S.strokes=S.strokes.filter(s=>{if(s.kind==='draw'){const p=plane(s.plane);if(!p||!p.visible)return true;}if(!markOn(s))return true;return !hitS(s);});
   if(S.strokes.length!==before){cur.removed+=before-S.strokes.length;rebuildScene();}}
 function addToInstr(t){const ta=$('instr');const v=ta.value;ta.value=v+(v&&!/\s$/.test(v)?' ':'')+t;S.instruction=ta.value;save();}
 
@@ -687,7 +697,7 @@ function renderLayers(){
 $('layerList').addEventListener('click',e=>{const eye=e.target.closest('[data-eye]');if(eye){const p=plane(eye.dataset.eye);commit(()=>p.visible=!p.visible);return;}const r=e.target.closest('.layer');if(r){S.active=r.dataset.id;changed(false);}});
 $('app').addEventListener('click',e=>{const t=e.target;const et=t.closest('[data-edt]');if(et){const[k,v]=et.dataset.edt.split(',');edTool[k]=edTool[k]===v?'':v;renderLayers();return;}const xb=t.closest('[data-xm],[data-xt],[data-xs],#xreset,#ohide,#odel');if(xb){xfClick(xb);return;}
   const vw=t.closest('[data-view]');if(vw){snapView(vw.dataset.view);return;}
-  const rl=t.closest('[data-rail]');if(rl){if(rl.dataset.rail==='home')homeView();else setMode(mode==='move'?'draw':'move');return;}
+  const rl=t.closest('[data-rail]');if(rl){if(rl.dataset.rail==='home')homeView();else if(rl.dataset.rail==='flat')setFlat(!flat);else setMode(mode==='move'?'draw':'move');return;}
   const pk=t.closest('[data-pick]');
   if(pk){pickLayer(pk.dataset.pick);return;}
   if(t.id==='sclear'){commit(()=>S.strokes=S.strokes.filter(s=>s.kind!=='surf'));return;}
@@ -756,12 +766,29 @@ $('qRevolve').onclick=()=>{const p=plane(S.active),s=p&&closedStrokes(p.id)[0];i
   addPart({op:'add',type:'revolve',note:'revolved about the layer\'s vertical axis',layer:p.id,profile:{stroke:s.id},axis:{p:[0,0],dir:[0,1]},angle:360});};
 
 /* ---------- parts panel ---------- */
-function renderParts(){const el=$('parts');
-  el.innerHTML=(S.parts.length?`<div class="part whole${S.active===MODEL?' on':''}" data-sel="${MODEL}"><span class="op">all</span><span class="tx"><b>Whole shape</b>${hasXf(S.modelXf)?' <span class="note">moved</span>':''}</span></div>`+S.parts.map((p,i)=>`<div class="part${S.active==='p:'+p.id?' on':''}" data-sel="p:${esc(p.id)}"><span class="op ${esc(p.op||'add')}">${esc(i?p.op||'add':'base')}</span><span class="tx" title="${esc(p.note||'')}"><b>${esc(p.type)}</b> ${esc(p.note||p.id||'')}${hasXf(p)?' <span class="note">moved</span>':''}</span><button data-hide="${i}">${p.hidden?'Show':'Hide'}</button><button data-del="${i}" class="red">Delete</button></div>`).join(''):'<p class="note">No objects yet. Ask Claude, or use Build without Claude in Tools.</p>')
+function renderParts(){const el=$('parts'),pf=lsGet('ps-pfold',true),n=S.parts.length;
+  el.innerHTML=(n?`<div class="part whole${S.active===MODEL?' on':''}" data-sel="${MODEL}"><button class="caret" data-pfold aria-expanded="${!pf}" title="${pf?'Show':'Hide'} the parts">${pf?'▸':'▾'}</button><span class="tx"><b>Whole shape</b> <span class="note">${n} part${n===1?'':'s'}</span>${hasXf(S.modelXf)?' <span class="note">moved</span>':''}</span></div>`+S.parts.map((p,i)=>pf&&S.active!=='p:'+p.id?'':`<div class="part${S.active==='p:'+p.id?' on':''}" data-sel="p:${esc(p.id)}"><span class="op ${esc(p.op||'add')}">${esc(i?p.op||'add':'base')}</span><span class="tx" title="${esc(p.note||'')}"><b>${esc(p.type)}</b> ${esc(p.note||p.id||'')}${hasXf(p)?' <span class="note">moved</span>':''}</span><button data-hide="${i}">${p.hidden?'Show':'Hide'}</button><button data-del="${i}" class="red">Delete</button></div>`).join(''):'<p class="note">No objects yet. Ask Claude, or use Build without Claude in Tools.</p>')
    +(model.errs.length?'<p class="note" style="color:var(--red)">'+model.errs.map(esc).join('<br>')+'</p>':'');
   if(document.activeElement!==$('json'))$('json').value=JSON.stringify(S.parts,null,1);}
-$('parts').addEventListener('click',e=>{const h=e.target.dataset.hide,d=e.target.dataset.del;if(h!=null){commit(()=>S.parts[+h].hidden=!S.parts[+h].hidden);return;}if(d!=null){commit(()=>S.parts.splice(+d,1));return;}const r=e.target.closest('[data-sel]');if(r){S.active=r.dataset.sel;changed(false);}});
+$('parts').addEventListener('click',e=>{if(e.target.closest('[data-pfold]')){lsSet('ps-pfold',!lsGet('ps-pfold',true));renderParts();return;}const h=e.target.dataset.hide,d=e.target.dataset.del;if(h!=null){commit(()=>S.parts[+h].hidden=!S.parts[+h].hidden);return;}if(d!=null){commit(()=>S.parts.splice(+d,1));return;}const r=e.target.closest('[data-sel]');if(r){S.active=r.dataset.sel;changed(false);}});
 $('applyJson').onclick=()=>{try{const v=JSON.parse($('json').value);if(!Array.isArray(v))throw Error('needs a JSON array of parts');commit(()=>S.parts=v);toast('Parts applied');}catch(e){toast('JSON problem: '+e.message,4000);}};
+
+/* ---------- marks: fix-now marks and lasting labels ---------- */
+function renderMarks(){const el=$('marks');if(!el)return;const all=S.strokes.filter(s=>s.kind==='note').sort((a,b)=>a.mark-b.mark),done=all.filter(s=>s.done),open=all.filter(s=>!s.done&&!s.keep),labs=all.filter(s=>s.keep);
+  $('markSum').textContent=all.length?[open.length&&open.length+' to fix',labs.length&&labs.length+' label'+(labs.length===1?'':'s'),!open.length&&!labs.length&&done.length+' done'].filter(Boolean).join(', '):'';
+  const row=s=>`<div class="mk${s.keep?' lab':''}${s.done?' done':''}${s.id===selMark?' on':''}" data-mk="${esc(s.id)}"><span class="mn" title="Show on the shape">${s.keep?'●':'#'+s.mark}</span><input value="${esc(s.text||'')}" data-mkt placeholder="${s.keep?'Label name':'What to change here'}" aria-label="Mark ${s.mark} note">${s.keep?'':`<button data-mkdone>${s.done?'Undo':'Done'}</button>`}<button data-mkkeep title="${s.keep?'Make it a mark to fix now':'Keep it as a lasting label for this part'}">${s.keep?'Fix':'Label'}</button><button data-mkdel class="red" aria-label="Delete mark">✕</button></div>`;
+  el.innerHTML=all.length?[...open,...labs,...(showDone?done:[])].map(row).join('')+(done.length?`<div class="acts"><button data-mkshow>${showDone?'Hide':'Show'} done (${done.length})</button><button data-mkclear>Delete done</button></div>`:''):'<p class="note">In Annotate mode, mark a spot with the pen. Marks are things to fix now; Claude ticks them done. Make one a Label to name a part for later sessions.</p>';}
+function pickMark(id,show){selMark=selMark===id&&!show?null:id;renderMarks();if(show&&selMark){const d=document.querySelector('.sec[data-sec=marks]');if(d?.classList.contains('shut'))toggleSec(d);document.querySelector(`[data-mk="${CSS.escape(id)}"]`)?.scrollIntoView({block:'nearest'});}}
+$('marks').addEventListener('click',e=>{const t=e.target,r=t.closest('[data-mk]');
+  if(t.closest('[data-mkshow]')){showDone=!showDone;rebuildScene();renderMarks();return;}
+  if(t.closest('[data-mkclear]')){if(!confirm('Delete every mark that is done?'))return;commit(()=>S.strokes=S.strokes.filter(s=>!(s.kind==='note'&&s.done)));return;}
+  if(!r)return;const m=S.strokes.find(s=>s.id===r.dataset.mk);if(!m)return;
+  if(t.closest('[data-mkdone]')){commit(()=>m.done=!m.done);return;}
+  if(t.closest('[data-mkkeep]')){commit(()=>{m.keep=!m.keep;m.done=false;});return;}
+  if(t.closest('[data-mkdel]')){if(selMark===m.id)selMark=null;commit(()=>S.strokes=S.strokes.filter(s=>s!==m));return;}
+  if(t.matches('input'))return;pickMark(m.id);});
+$('marks').addEventListener('change',e=>{if(!e.target.matches('[data-mkt]'))return;const m=S.strokes.find(s=>s.id===e.target.closest('[data-mk]')?.dataset.mk);if(m)commit(()=>m.text=e.target.value.trim());});
+$('overlay').addEventListener('pointerdown',e=>{const p=e.target.closest('.pin');if(!p)return;e.preventDefault();e.stopPropagation();pickMark(p.dataset.mark,true);});
 
 /* ---------- overlay labels ---------- */
 const ov=$('overlay'),pool={};
@@ -769,7 +796,7 @@ function label(key,cls,text,P){let d=pool[key];if(!d){d=pool[key]=document.creat
   if(v.z>1||Math.abs(v.x)>1.2||Math.abs(v.y)>1.2){d.hidden=true;d._seen=1;return d;}d.hidden=false;d.style.left=((v.x+1)/2*cv.clientWidth)+'px';d.style.top=((1-v.y)/2*cv.clientHeight)+'px';d._seen=1;return d;}
 function overlay(){for(const k in pool)pool[k]._seen=0;
   for(const p of S.planes){if(!p.visible)continue;const f=F(p),h=p.size/2,c=p.c||[0,0];label('p'+p.id,'plab'+(p.id===S.active?' on':''),p.name,toW(f,c[0]-h,c[1]+h)).dataset.pid=p.id;}
-  for(const s of S.strokes)if(s.kind==='note')label('n'+s.id,'pin','#'+s.mark,V3(s.wpts[0]));
+  for(const s of S.strokes)if(s.kind==='note'&&markOn(s))label('n'+s.id,'pin'+(s.keep?' lab':'')+(s.done?' done':'')+(s.id===selMark?' on':''),s.keep&&s.text?s.text:'#'+s.mark,V3(s.wpts[0])).dataset.mark=s.id;
   for(const k in pool)if(!pool[k]._seen){pool[k].remove();delete pool[k];}}
 function hint(){const p=plane(S.active);const m={draw:'Draw',note:'Annotate',erase:'Erase',move:'Move'}[mode];
   if(edgeArm){$('hint').innerHTML='<b>New layer</b> · draw a line across the screen with the pen; the sheet runs along it, straight away from you · tap Draw its edge again to cancel';return;}
@@ -789,19 +816,26 @@ function homeView(now){scene.updateMatrixWorld(true);const box=new THREE.Box3();
   const pos=sph.center.clone().addScaledVector(dir,d);
   if(now){camera.position.copy(pos);controls.target.copy(sph.center);tween=null;camera.lookAt(sph.center);}
   else tween={t0:performance.now(),p0:camera.position.clone(),t0v:controls.target.clone(),p1:pos,t1:sph.center.clone()};}
+/* flat view: a very long lens from far away, so there is no visible perspective; distances scale to keep the framing */
+const FOV=28,FLAT_FOV=.5;
+function setFlat(on){if(on===flat)return;tween=null;const t=controls.target,d=camera.position.distanceTo(t),f1=on?FLAT_FOV:FOV,k=Math.tan(f1*Math.PI/360)/Math.tan(camera.fov*Math.PI/360);
+  const dir=camera.position.clone().sub(t).normalize();flat=on;camera.fov=f1;camera.position.copy(t).addScaledVector(dir,d/k);
+  const m=on?Math.tan(FOV*Math.PI/360)/Math.tan(FLAT_FOV*Math.PI/360):1;controls.minDistance=15*m;controls.maxDistance=6000*m;camNear();
+  for(const b of document.querySelectorAll('#flat,[data-rail=flat]'))b.classList.toggle('on',on);$('flat').textContent=on?'Flat view on':'Flat view';lsSet('ps-flat',on);}
+function camNear(){const d=camera.position.distanceTo(controls.target),n=flat?Math.max(1,d-8000):1,f=flat?d+8000:50000;if(camera.near!==n||camera.far!==f){camera.near=n;camera.far=f;camera.updateProjectionMatrix();}}
 function viewSane(){const p=camera.position,t=controls.target,ok=[p.x,p.y,p.z,t.x,t.y,t.z].every(Number.isFinite)&&t.length()<20000&&p.distanceTo(t)>1;
   if(!ok){homeView(true);controls.update();}}
 function stepTween(now){if(!tween)return;let k=Math.min(1,(now-tween.t0)/380);k=k*k*(3-2*k);camera.position.lerpVectors(tween.p0,tween.p1,k);controls.target.lerpVectors(tween.t0v,tween.t1,k);if(k>=1)tween=null;}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(stage);
 new ResizeObserver(()=>document.documentElement.style.setProperty('--barH',($('bar').offsetHeight+6)+'px')).observe($('bar'));
-function loop(now){requestAnimationFrame(loop);stepTween(now);controls.update();viewSane();renderer.render(scene,camera);overlay();}
+function loop(now){requestAnimationFrame(loop);stepTween(now);controls.update();viewSane();camNear();renderer.render(scene,camera);overlay();}
 
 /* ---------- images of the views ---------- */
 function shotCanvas(maxW=1280,caption=''){renderer.render(scene,camera);const src=renderer.domElement,k=Math.min(1,maxW/src.width),c=document.createElement('canvas');c.width=Math.round(src.width*k);c.height=Math.round(src.height*k);
   const x=c.getContext('2d');x.drawImage(src,0,0,c.width,c.height);const sx=c.width/cv.clientWidth,sy=c.height/cv.clientHeight;
-  if(!caption)for(const s of S.strokes)if(s.kind==='note'){const v=V3(s.wpts[0]).project(camera);if(v.z>1)continue;const px=(v.x+1)/2*cv.clientWidth*sx,py=(1-v.y)/2*cv.clientHeight*sy-18*sx;
-    x.fillStyle='#c8371e';x.beginPath();x.arc(px,py,13*sx,0,7);x.fill();x.fillStyle='#fff';x.font=`700 ${14*sx}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(s.mark),px,py);}
+  if(!caption)for(const s of S.strokes)if(s.kind==='note'&&!s.done){const v=V3(s.wpts[0]).project(camera);if(v.z>1)continue;const px=(v.x+1)/2*cv.clientWidth*sx,py=(1-v.y)/2*cv.clientHeight*sy-18*sx;
+    x.fillStyle=s.keep?'#1f4fd1':'#c8371e';x.beginPath();x.arc(px,py,13*sx,0,7);x.fill();x.fillStyle='#fff';x.font=`700 ${14*sx}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(String(s.mark),px,py);}
   if(caption){x.fillStyle='rgba(255,255,255,.85)';x.fillRect(0,0,c.width,30*sx);x.fillStyle='#111';x.font=`600 ${15*sx}px sans-serif`;x.textBaseline='middle';x.fillText(caption,10*sx,15*sx);}
   return c;}
 const toBlob=(c,t='image/jpeg')=>new Promise(r=>c.toBlob(r,t,.88));
@@ -829,7 +863,8 @@ function strokeData(s){let pts=s.pts.map(q=>[q[0],q[1]]),eps=.3;while(pts.length
 function buildPrompt(nImg,layerIds){
   const L=S.planes.map(p=>{const f=F(p);return`${p.id} "${p.name}" role=${p.role} O=${JSON.stringify(A3(f.O))} U=${JSON.stringify(A3(f.U))} V=${JSON.stringify(A3(f.V))} N=${JSON.stringify(A3(f.N))} size=${p.size}mm${p.image?' (has a reference picture)':''}${p.visible?'':' (hidden)'}`;}).join('\n');
   const st=S.strokes.filter(s=>s.kind==='draw').slice(-60).map(strokeData).join('\n')||'none';
-  const marks=S.strokes.filter(s=>s.kind==='note').map(s=>{const c=s.wpts.map(V3).reduce((a,v)=>a.add(v),new THREE.Vector3()).divideScalar(s.wpts.length);return`#${s.mark} at ${JSON.stringify(A3(c))}${s.onModel?' on the model surface':s.layer?` on layer ${s.layer}`:''}${s.wpts.length>2?` (a stroke ${r1(s.wpts.map(V3).reduce((a,v,i,arr)=>i?a+v.distanceTo(arr[i-1]):0,0))} mm long around that spot)`:' (a tap)'}`;}).join('\n')||'none';
+  const mk=s=>{const c=s.wpts.map(V3).reduce((a,v)=>a.add(v),new THREE.Vector3()).divideScalar(s.wpts.length);return`#${s.mark} at ${JSON.stringify(A3(c))}${s.onModel?' on the model surface':s.layer?` on layer ${s.layer}`:''}${s.wpts.length>2?` (a stroke ${r1(s.wpts.map(V3).reduce((a,v,i,arr)=>i?a+v.distanceTo(arr[i-1]):0,0))} mm long around that spot)`:' (a tap)'}${s.text?`: "${String(s.text).slice(0,160)}"`:''}`;};
+  const notes=S.strokes.filter(s=>s.kind==='note'&&!s.done),marks=notes.filter(s=>!s.keep).map(mk).join('\n')||'none',labels=notes.filter(s=>s.keep).map(mk).join('\n');
   const surf=S.strokes.filter(s=>s.kind==='surf').slice(-30).map(s=>{const k=Math.max(1,Math.ceil(s.wpts.length/30));return`${s.id}: ${JSON.stringify(s.wpts.filter((_,i)=>i%k===0||i===s.wpts.length-1).map(q=>q.map(r1)))}`;}).join('\n');
   const meshes=Object.entries(S.meshes).map(([k,m])=>`${k} "${m.name}" bbox ${JSON.stringify(m.bbox)}`).join('\n');
   const fit=lastFit.map(r=>r.miss?`${r.id}: model does not reach this section layer`:`${r.id} (${r.role}): sketch ${r1(r.sw)}x${r1(r.sh)} centre [${r1(r.scx)},${r1(r.scy)}]; model ${r1(r.mw)}x${r1(r.mh)} centre [${r1(r.mcx)},${r1(r.mcy)}]${r.mean!=null?`; avg gap ${r1(r.mean)} max ${r1(r.max)}`:''}`).join('\n');
@@ -844,9 +879,9 @@ ${L||'none'}
 DRAWN STROKES (simplified; [u,v] on their layer)
 ${st}
 
-MARKS (numbered spots the user drew or tapped; the user's words refer to them as [#n])
+MARKS TO FIX NOW (numbered spots the user drew or tapped; the user's words refer to them as [#n])
 ${marks}
-${surf?`\nCURVES DRAWN ON THE MODEL SURFACE (world [x,y,z] points; the user drew these onto the current shape from their viewpoint, so they follow its surface in 3D: treat them as guides, e.g. where an edge, rib, groove, seam or change of shape should run, and make the new model's surface follow them)\n${surf}\n`:''}
+${labels?`\nLABELS (lasting names the user put on parts of the shape; use them to know which part they mean; they are not change requests)\n${labels}\n`:''}${surf?`\nCURVES DRAWN ON THE MODEL SURFACE (world [x,y,z] points; the user drew these onto the current shape from their viewpoint, so they follow its surface in 3D: treat them as guides, e.g. where an edge, rib, groove, seam or change of shape should run, and make the new model's surface follow them)\n${surf}\n`:''}
 ${chatHistory()}USER SAYS (their newest message)
 ${(askText??S.instruction).trim()||'(nothing; build what the sketches show)'}
 
@@ -870,14 +905,22 @@ HOW TO WORK
 - Make the model agree with every layer at once, using the fit check. Where layers disagree, pick one and say so.
 - The user's words and marks override your own reading of the sketches.
 - When refining, return the WHOLE new parts list, changing only what needs to change.
-- This is a conversation. If the newest message only asks a question or chats and asks for no change, answer it in feedback.summary (up to a short paragraph) and return the current parts unchanged.
+- Act, don't ask. Do what the newest message asks in this reply, picking sensible sizes yourself where nothing says; the user will look at the model and iterate. Don't hold back a change to ask about it.
+- Be terse. The user sees the model, so don't restate it, describe the sketches back, or repeat earlier status.
+- This is a conversation. If the newest message only asks a question and asks for no change, answer it in feedback.summary (a few sentences at most) and return the current parts unchanged.
 - Printable: closed solids, walls at least 1.2 mm, nothing floating.
 
 REPLY with only this JSON:
-{"parts":[...],"feedback":{"summary":"one or two sentences: what you built and the main thing to check","x":"what the sketches fix in X and anything off","y":"same for Y","z":"same for Z","marks":[{"n":1,"reply":"what you did about mark 1"}],"guessed":["what the sketches don't show that you inferred"],"questions":["at most 2 questions whose answers would change the model"]}}`;}
+{"parts":[...],"feedback":{"summary":"one short sentence: what you changed (or the answer, if they only asked something)","marks":[{"n":1,"reply":"a few words on what you did","done":true}],"x":"","y":"","z":"","guessed":[],"question":""}}
+- marks: one entry per mark to fix; "done" false only if you could not handle it. Leave labels out.
+- x, y, z: only when that axis has a real problem or the layers disagree on it; otherwise leave them out.
+- guessed: only guesses that change the shape noticeably, a few words each; otherwise leave it out.
+- question: only if you truly cannot go on without the answer; otherwise leave it out.`;}
 const CODES={not_granted:'Claude was not allowed for this page. Building without Claude still works.',sampling_disabled:'Claude is not available on this account.',rate_limited:'Claude is busy or your usage limit is reached. Try again in a bit.',session_expired:'Sign in to Claude again, then retry.',refused:'Claude declined this request. Try rewording it.',invalid_json:'Claude answered in a form the app could not read. Try again.',empty_completion:'Claude returned nothing. Try again with a shorter request.',prompt_too_large:'Too much drawing to send at once. Hide some layers and retry.',image_rejected:'A view image was rejected. Try again.'};
 let askText=null;
-async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const said=$('instr').value.trim();askText=said;
+function markText(said){if(!said)return;for(const sen of said.split(/(?<=[.!?\n])\s+/)){const ns=[...sen.matchAll(/\[#(\d+)\]/g)].map(m=>+m[1]);if(!ns.length)continue;const t=sen.replace(/\[#\d+\]/g,'').replace(/\s+/g,' ').trim().replace(/^[,;:\-\s]+/,'').slice(0,120);if(!t)continue;
+  for(const n of ns){const m=S.strokes.find(s=>s.kind==='note'&&s.mark===n);if(m&&!m.text)m.text=t;}}}
+async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const said=$('instr').value.trim();askText=said;markText(said);
   pushChat({role:'me',text:said||'Build from my sketches.'});$('instr').value='';S.instruction='';fitBox();save();ctl=new AbortController();$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
   try{let imgs=[],ids=[],res,assets=null;
     if(sample){const lim=await sample.limits().catch(()=>null);const maxImg=lim?.images?.maxCount||0;
@@ -892,9 +935,11 @@ async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const s
       if(res&&Array.isArray(res.parts)){$('status').textContent='Fetching results from your PC…';assets=await pullAssets(res);}}
     if(!res||!Array.isArray(res.parts))throw{code:'invalid_json'};
     const newParts=res.parts.filter(p=>p&&typeof p==='object'),same=JSON.stringify(newParts)===JSON.stringify(S.parts);
-    commit(()=>{if(assets)applyAssets(assets);S.parts=newParts;S.feedback=res.feedback||null;S.isExample=false;});
+    let doneN=[];
+    commit(()=>{if(assets)applyAssets(assets);S.parts=newParts;S.feedback=res.feedback||null;S.isExample=false;
+      for(const r of (Array.isArray(res.feedback?.marks)?res.feedback.marks:[])){if(!r||r.done===false)continue;const m=S.strokes.find(s=>s.kind==='note'&&s.mark===+r.n&&!s.keep&&!s.done);if(m){m.done=true;doneN.push(m.mark);}}});
     const used=[...(res.tool_log||[]).filter(t=>!t.error).map(t=>t.tool),...deskUsed].map(t=>t.replace(/_/g,' '));
-    const meta=(same?'Model unchanged.':model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
+    const meta=(same?'Model unchanged.':model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(doneN.length?` Marked ${doneN.map(n=>'#'+n).join(', ')} done.`:'')+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
     $('status').textContent='';pushChat({role:'cl',fb:res.feedback||{summary:'Done.'},meta});}
   catch(e){$('status').textContent='';pushChat({role:'cl',err:e?.code==='cancelled'?'Stopped.':(CODES[e?.code]||(e?.code==='bridge'?'Your PC reported a problem: '+e.message:'Something went wrong reaching Claude. Try again.'))});
     if(said&&!$('instr').value){$('instr').value=said;S.instruction=said;fitBox();}}
@@ -906,8 +951,8 @@ function pushChat(m){if(!Array.isArray(S.chat))S.chat=[];m.at=Date.now();S.chat.
 function fbHtml(f,full){const li=a=>Array.isArray(a)&&a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'';
   const axes=[['X',f.x],['Y',f.y],['Z',f.z]].filter(a=>a[1]);
   const det=`${axes.length?'<div class="ax">'+axes.map(a=>`<b>${a[0]}</b><span>${esc(a[1])}</span>`).join('')+'</div>':''}${Array.isArray(f.marks)&&f.marks.length?'<h4>Your marks</h4><ul>'+f.marks.map(m=>`<li><b>#${esc(m.n)}</b> ${esc(m.reply)}</li>`).join('')+'</ul>':''}${f.guessed?.length?'<h4>Guessed</h4>'+li(f.guessed):''}`;
-  const q=f.questions?.length?'<h4>Questions</h4>'+li(f.questions):'';
-  return `<p>${esc(f.summary||'')}</p>${det?(full?det:'<details><summary>Details</summary>'+det+'</details>'):''}${q}`;}
+  const qs=[...(f.question?[f.question]:[]),...(Array.isArray(f.questions)?f.questions:[])].filter(Boolean),q=qs.length?`<p><b>${esc(qs[0])}</b></p>`:'';
+  return `<p>${esc(f.summary||'')}</p>${q}${det?'<details><summary>Details</summary>'+det+'</details>':''}`;}
 function renderChat(scroll){const el=$('chat');if(!el)return;
   if(!Array.isArray(S.chat))S.chat=[];if(!S.chat.length&&S.feedback)S.chat.push({role:'cl',fb:S.feedback});
   const lastCl=S.chat.map(m=>m.role).lastIndexOf('cl');
@@ -1188,22 +1233,19 @@ $('newP').onclick=async()=>{await saveNow();loadProject(blank(),null);addPlane('
 $('pname').addEventListener('change',e=>{S.name=e.target.value.trim()||'Untitled sketch';save();});
 
 /* ---------- UI wiring ---------- */
-function changed(full=true){rebuildScene();rebuildModel();renderLayers();renderParts();renderFit();renderFb();hint();$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;save();}
+function changed(full=true){rebuildScene();rebuildModel();renderLayers();renderParts();renderMarks();renderFit();renderFb();hint();$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;save();}
 $('modes').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)setMode(m);});
-$('undo').onclick=undo;$('redo').onclick=redo;$('face').onclick=faceSel;
+$('undo').onclick=undo;$('redo').onclick=redo;$('face').onclick=faceSel;$('flat').onclick=()=>setFlat(!flat);
 $('home').onclick=()=>homeView();
 $('lock').onclick=()=>{locked=!locked;controls.enabled=!locked;$('lock').classList.toggle('on',locked);$('lock').textContent=locked?'View locked':'Lock view';};
 $('fileBtn').onclick=()=>{const m=$('menu');m.hidden=!m.hidden;if(!m.hidden){$('pname').value=S.name;renderProjects();$('exNote').textContent=dl?'':'Files download straight to this device.';}};
 document.addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#fileBtn'))$('menu').hidden=true;});
 $('tScene').onclick=()=>{$('sceneP').classList.toggle('open');$('toolsP').classList.remove('open');};
-function setTab(t){for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.tab===t);$('tabScene').hidden=t!=='scene';$('tabClaude').hidden=t!=='claude';try{localStorage.setItem('ps-tab',t);}catch(e){}}
-$('tabs').addEventListener('click',e=>{const t=e.target.dataset.tab;if(t)setTab(t);});
-try{setTab(localStorage.getItem('ps-tab')==='claude'?'claude':'scene');}catch(e){}
-$('askBtn').onclick=()=>{setTab('claude');if(matchMedia('(max-width:1000px)').matches){$('sceneP').classList.add('open');$('toolsP').classList.remove('open');}
+$('askBtn').onclick=()=>{const cs=$('claudeSec');if(cs.classList.contains('shut'))toggleSec(cs);if(matchMedia('(max-width:1000px)').matches){$('sceneP').classList.add('open');$('toolsP').classList.remove('open');}
   else if($('app').classList.contains('foldR')){let f={};try{f=JSON.parse(localStorage.getItem('ps-fold')||'{}');}catch(e){}f.R=false;try{localStorage.setItem('ps-fold',JSON.stringify(f));}catch(e){}applyFold();}
   $('instr').focus({preventScroll:true});};
 /* fold either panel to a thin rail; remembered per device */
-const SEC_SHUT={fit:true,ctools:true};
+const SEC_SHUT={fit:true,ctools:true,json:true};
 function secState(){let f={};try{f=JSON.parse(localStorage.getItem('ps-sec')||'{}');}catch(e){}return f;}
 function applySecs(){const f=secState();for(const d of document.querySelectorAll('.sec')){const k=d.dataset.sec,shut=k in f?!!f[k]:!!SEC_SHUT[k];d.classList.toggle('shut',shut);const h=d.querySelector(':scope>.sh');h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded',String(!shut));}}
 function toggleSec(d){const f=secState();f[d.dataset.sec]=!d.classList.contains('shut');try{localStorage.setItem('ps-sec',JSON.stringify(f));}catch(e){}applySecs();}
@@ -1217,7 +1259,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fold]');if
 applyFold();
 $('tTools').onclick=()=>{$('toolsP').classList.toggle('open');$('sceneP').classList.remove('open');};
 addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
-  else if(e.key==='d')$('modes').children[0].click();else if(e.key==='a')$('modes').children[1].click();else if(e.key==='e')$('modes').children[2].click();else if(e.key==='m')$('modes').children[3].click();else if(e.key==='f')faceSel();else if(e.key==='Escape'&&edgeArm)armEdge(false);});
+  else if(e.key==='d')$('modes').children[0].click();else if(e.key==='a')$('modes').children[1].click();else if(e.key==='e')$('modes').children[2].click();else if(e.key==='m')$('modes').children[3].click();else if(e.key==='f')faceSel();else if(e.key==='o')setFlat(!flat);else if(e.key==='Escape'&&edgeArm)armEdge(false);});
 
 /* ---------- example project: a vase from stacked sections ---------- */
 function example(){S=blank();S.name='Vase (example)';S.isExample=true;let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
@@ -1230,7 +1272,7 @@ function example(){S=blank();S.name='Vase (example)';S.isExample=true;let seed=7
   S.parts=[{id:'body',op:'add',type:'loft',note:'loft through the three stacked sections',sections:secs.map(p=>({layer:p.id,profile:{stroke:S.strokes.find(s=>s.plane===p.id).id}}))},
     {id:'hollow',op:'subtract',type:'cylinder',note:'hollow inside, 4 mm floor',center:[0,0,66],radius:22,height:124,axis:[0,0,1]}];
   const rim=Array.from({length:18},(_,i)=>{const t=-.6+i/17*1.2;return[r1(31*Math.cos(t)),r1(-31*Math.sin(t)),r1(123+2*Math.sin(i))];});
-  S.strokes.push({id:uid('n'),kind:'note',mark:1,w:1.6,wpts:rim,onModel:true});S.markSeq=2;
+  S.strokes.push({id:uid('n'),kind:'note',mark:1,w:1.6,wpts:rim,onModel:true,text:'flare the rim out a little more and give it a rounded lip'});S.markSeq=2;
   S.instruction='[#1] flare the rim out a little more and give it a rounded lip.';S.active=secs[2].id;}
 
 /* ---------- boot ---------- */
@@ -1239,6 +1281,6 @@ db=await idb();
 let opened=false;
 try{const last=localStorage.getItem('ps-last');if(db&&last){const p=await tx('readonly',st=>st.get(last));if(p){S=Object.assign(blank(),p.data);projId=p.id;opened=true;}}}catch(e){}
 if(!opened){example();projId='P'+Date.now().toString(36);}
-$('instr').value=S.instruction||'';tools();claudeAvail();changed();bridgeInit();
-window.__ps={get bridge(){return bridge},pullAssets,applyAssets,get S(){return S},model:()=>model,scadText,threeMF,objText,stlBin,exportGeoms,fitCheck,buildPrompt,commit,changed,camera,controls};
+$('instr').value=S.instruction||'';tools();claudeAvail();changed();bridgeInit();if(lsGet('ps-flat',false)){homeView(true);setFlat(true);}
+window.__ps={setFlat,get flat(){return flat},get bridge(){return bridge},pullAssets,applyAssets,get S(){return S},model:()=>model,scadText,threeMF,objText,stlBin,exportGeoms,fitCheck,buildPrompt,commit,changed,camera,controls};
 </script>
