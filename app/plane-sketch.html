@@ -74,6 +74,9 @@ h3{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:500}
 #composer.busy #status{display:none}
 #askBtn.busy{position:relative}#askBtn.busy::after{content:'';position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#fff;animation:dot 1.2s infinite ease-in-out}
 #claudeBusy{color:var(--acc)}
+.more{min-height:32px;min-width:34px;padding:2px 6px;flex:none;font-size:18px;line-height:1}
+#rowMenu{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;display:flex;flex-direction:column;min-width:170px}
+#rowMenu button{border:0;background:none;text-align:left;min-height:42px;padding:6px 12px;border-radius:7px;justify-content:flex-start}#rowMenu button:hover,#rowMenu button:focus-visible{background:var(--bg)}#rowMenu button.red{color:var(--red)}
 .xb{min-height:32px;min-width:34px;padding:2px 6px;flex:none;color:var(--red)}
 .box{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:var(--bg)}
 #stage{position:relative;overflow:hidden;background:var(--view);touch-action:none}
@@ -249,6 +252,7 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
   <p class="note" id="exNote"></p>
 </div>
 <div id="toast" hidden></div>
+<div id="rowMenu" role="menu" hidden></div>
 <div id="probe" style="position:absolute;visibility:hidden"><i style="color:var(--view)"></i><i style="color:var(--ink)"></i><i style="color:var(--red)"></i><i style="color:var(--clay)"></i><i style="color:var(--mute)"></i><i style="color:var(--acc)"></i></div>
 
 <script type="importmap">
@@ -359,6 +363,11 @@ const EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7
 const eyeBtn=(attr,shown,what)=>`<button class="eye${shown?'':' off'}" ${attr} aria-pressed="${!shown}" aria-label="${shown?'Hide':'Show'} ${esc(what)}" title="${shown?'Hide':'Show'} ${esc(what)}">${shown?EYE:EYE_OFF}</button>`;
 const delBtn=(attr,what)=>`<button class="xb" ${attr} aria-label="Delete ${esc(what)}" title="Delete ${esc(what)}">✕</button>`;
 function delLayer(id){commit(()=>{S.planes=S.planes.filter(p=>p.id!==id);S.strokes=S.strokes.filter(s=>s.plane!==id);if(S.active===id)S.active=S.planes.at(-1)?.id||null;});}
+/* a ⋯ menu for rows with more than two actions */
+let menuItems=[];
+function openMenu(anchor,items){const m=$('rowMenu');menuItems=items;m.innerHTML=items.map((it,i)=>`<button role="menuitem" data-mi="${i}"${it.red?' class="red"':''}>${esc(it.label)}</button>`).join('');m.hidden=false;
+  const r=anchor.getBoundingClientRect(),w=m.offsetWidth||180,h=m.offsetHeight||items.length*44;let x=Math.min(r.right-w,innerWidth-w-8),y=r.bottom+4;if(y+h>innerHeight-8)y=r.top-h-4;m.style.left=Math.max(8,x)+'px';m.style.top=Math.max(8,y)+'px';m.querySelector('button')?.focus({preventScroll:true});}
+function closeMenu(){$('rowMenu').hidden=true;menuItems=[];}
 function modelVis(){const on=!S.modelHidden;for(const g of [gModel,gPick])for(const o of g.children){if(g===gModel)o.visible=on;o.layers.set(on?0:1);}}
 function strokeObj(s,live){
   if(s.kind==='draw'){const p=plane(s.plane);if(!p)return null;const g=ribbon(s.pts,s.w,s.closed&&!live);if(!g)return null;
@@ -792,7 +801,7 @@ $('applyJson').onclick=()=>{try{const v=JSON.parse($('json').value);if(!Array.is
 /* ---------- marks: fix-now marks and lasting labels ---------- */
 function renderMarks(){const el=$('marks');if(!el)return;const all=S.strokes.filter(s=>s.kind==='note').sort((a,b)=>a.mark-b.mark),done=all.filter(s=>s.done),open=all.filter(s=>!s.done&&!s.keep),labs=all.filter(s=>s.keep);
   $('markSum').textContent=all.length?[open.length&&open.length+' to fix',labs.length&&labs.length+' label'+(labs.length===1?'':'s'),!open.length&&!labs.length&&done.length+' done'].filter(Boolean).join(', '):'';
-  const row=s=>`<div class="mk${s.keep?' lab':''}${s.done?' done':''}${s.hidden?' hid':''}${s.id===selMark?' on':''}" data-mk="${esc(s.id)}"><span class="mn" title="Show on the shape">${s.keep?'●':'#'+s.mark}</span><input value="${esc(s.text||'')}" data-mkt placeholder="${s.keep?'Label name':'What to change here'}" aria-label="Mark ${s.mark} note">${eyeBtn('data-mkeye',!s.hidden,'mark '+s.mark)}${s.keep?'':`<button data-mkdone>${s.done?'Undo':'Done'}</button>`}<button data-mkkeep title="${s.keep?'Make it a mark to fix now':'Keep it as a lasting label for this part'}">${s.keep?'Fix':'Label'}</button>${delBtn('data-mkdel','mark '+s.mark)}</div>`;
+  const row=s=>`<div class="mk${s.keep?' lab':''}${s.done?' done':''}${s.hidden?' hid':''}${s.id===selMark?' on':''}" data-mk="${esc(s.id)}"><span class="mn" title="Show on the shape">${s.keep?'●':'#'+s.mark}</span><input value="${esc(s.text||'')}" data-mkt placeholder="${s.keep?'Label name':'What to change here'}" aria-label="Mark ${s.mark} note">${eyeBtn('data-mkeye',!s.hidden,'mark '+s.mark)}<button class="more" data-mkmore aria-haspopup="menu" aria-label="More for mark ${s.mark}" title="More">⋯</button></div>`;
   el.innerHTML=all.length?`<div class="acts"><button data-mkall>${S.marksHidden?'Show':'Hide'} all marks</button>${done.length?`<button data-mkshow>${showDone?'Hide':'Show'} done (${done.length})</button><button data-mkclear>Delete done</button>`:''}</div>`+[...open,...labs,...(showDone?done:[])].map(row).join(''):'<p class="note">In Annotate mode, mark a spot with the pen. Marks are things to fix now; Claude ticks them done. Make one a Label to name a part for later sessions.</p>';}
 function pickMark(id,show){selMark=selMark===id&&!show?null:id;renderMarks();if(show&&selMark){const d=document.querySelector('.sec[data-sec=marks]');if(d?.classList.contains('shut'))toggleSec(d);document.querySelector(`[data-mk="${CSS.escape(id)}"]`)?.scrollIntoView({block:'nearest'});}}
 $('marks').addEventListener('click',e=>{const t=e.target,r=t.closest('[data-mk]');
@@ -801,11 +810,16 @@ $('marks').addEventListener('click',e=>{const t=e.target,r=t.closest('[data-mk]'
   if(t.closest('[data-mkclear]')){if(!confirm('Delete every mark that is done?'))return;commit(()=>S.strokes=S.strokes.filter(s=>!(s.kind==='note'&&s.done)));return;}
   if(!r)return;const m=S.strokes.find(s=>s.id===r.dataset.mk);if(!m)return;
   if(t.closest('[data-mkeye]')){m.hidden=!m.hidden;if(!m.hidden)S.marksHidden=false;changed(false);return;}
-  if(t.closest('[data-mkdone]')){commit(()=>m.done=!m.done);return;}
-  if(t.closest('[data-mkkeep]')){commit(()=>{m.keep=!m.keep;m.done=false;});return;}
-  if(t.closest('[data-mkdel]')){if(selMark===m.id)selMark=null;commit(()=>S.strokes=S.strokes.filter(s=>s!==m));return;}
+  if(t.closest('[data-mkmore]')){if(!$('rowMenu').hidden){closeMenu();return;}openMenu(t.closest('[data-mkmore]'),[...(m.keep?[]:[{label:m.done?'Not done yet':'Mark done',fn:()=>commit(()=>m.done=!m.done)}]),
+      {label:m.keep?'Make it a mark to fix':'Keep as a label',fn:()=>commit(()=>{m.keep=!m.keep;m.done=false;})},
+      {label:'Show on the shape',fn:()=>pickMark(m.id,true)},
+      {label:'Delete',red:true,fn:()=>{if(selMark===m.id)selMark=null;commit(()=>S.strokes=S.strokes.filter(s=>s!==m));}}]);return;}
   if(t.matches('input'))return;pickMark(m.id);});
 $('marks').addEventListener('change',e=>{if(!e.target.matches('[data-mkt]'))return;const m=S.strokes.find(s=>s.id===e.target.closest('[data-mk]')?.dataset.mk);if(m)commit(()=>m.text=e.target.value.trim());});
+$('rowMenu').addEventListener('click',e=>{const b=e.target.closest('[data-mi]');if(!b)return;const it=menuItems[+b.dataset.mi];closeMenu();it?.fn();});
+document.addEventListener('pointerdown',e=>{if(!$('rowMenu').hidden&&!e.target.closest('#rowMenu,.more'))closeMenu();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('rowMenu').hidden)closeMenu();});
+$('sceneScroll').addEventListener('scroll',()=>{if(!$('rowMenu').hidden)closeMenu();});
 $('overlay').addEventListener('pointerdown',e=>{const p=e.target.closest('.pin');if(!p)return;e.preventDefault();e.stopPropagation();pickMark(p.dataset.mark,true);});
 
 /* ---------- overlay labels ---------- */
