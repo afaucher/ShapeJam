@@ -26,7 +26,7 @@ button:disabled{opacity:.45;cursor:default}
 select,input[type=number],input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:38px;font-size:16px}
 input[type=number]{width:5.2em}
 textarea{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;resize:vertical;min-height:96px}
-#app{height:100%;display:grid;grid-template-columns:var(--lw,340px) minmax(0,1fr) var(--rw,276px);grid-template-rows:auto minmax(0,1fr)}
+#app{height:100%;display:grid;grid-template-columns:var(--lw,340px) minmax(0,1fr) var(--rw,320px);grid-template-rows:auto minmax(0,1fr)}
 @media(min-width:1001px){#app.foldL{--lw:52px}#app.foldR{--rw:52px}}
 #bar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel)}
 .brand{font-weight:700;font-size:18px;letter-spacing:-.02em;margin-right:8px}
@@ -51,6 +51,11 @@ aside{overflow:auto;padding:14px;background:var(--panel)}
 .sw.shape{background:var(--clay);border-radius:50%}
 h2{font-size:15px;margin:2px 0 10px;letter-spacing:-.01em}
 h3{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:500}
+.sec>.sh{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;-webkit-user-select:none;min-height:34px;margin:8px 0 2px;padding:0 4px 0 2px;border-radius:8px}
+.sec>.sh:hover{color:var(--ink)}.sec>.sh:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.sec>.sh::before{content:'';width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid currentColor;transition:transform .15s;flex:none}
+.sec.shut>.sh::before{transform:rotate(-90deg)}.sec.shut>.sb{display:none}
+.sec>.sh .sx{margin-left:auto;font-size:12px;font-weight:400}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .row>label{color:var(--mute);font-size:13px}
 .layer{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;cursor:pointer;border:1px solid transparent}
@@ -68,12 +73,29 @@ h3{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:500}
 .plab.on{color:var(--ink);font-weight:700}
 #hint{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));right:12px;font-size:13px;color:var(--mute);pointer-events:none}
 #hint b{color:var(--ink);font-weight:500}
-#live{color:var(--mute);font-style:italic;min-height:1.2em;margin:4px 0}
-#status{font-size:13px;color:var(--mute);margin:6px 0;min-height:1.2em}
-.fb p{margin:6px 0}
+#live{color:var(--mute);font-style:italic;margin:2px 0}#live:empty{display:none}
+#status{font-size:13px;color:var(--mute);margin:4px 0}#status:empty{display:none}
+#sceneP{display:flex;flex-direction:column;overflow:hidden}
+#tabScene{flex:1;min-height:0;overflow:auto}
+#tabClaude{flex:1;min-height:0;display:flex;flex-direction:column}#tabClaude[hidden]{display:none}
+#cdet{flex:none;max-height:45%;overflow:auto;border-bottom:1px solid var(--line);padding-bottom:4px}
+#cdet details{margin:6px 0 4px}#cdet summary{min-height:34px;display:flex;align-items:center;color:var(--mute);font-size:13px;cursor:pointer}
+#chat{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px 2px}
+.msg{max-width:92%;border-radius:14px;padding:8px 11px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.msg.cl{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.cl.err{color:var(--red)}
+.msg .meta{font-size:12px;color:var(--mute);margin-top:6px}
+.msg p{margin:0 0 6px}.msg p:last-child{margin-bottom:0}
+.msg h4{font-size:12px;color:var(--mute);font-weight:500;margin:8px 0 2px}
+.msg details summary{font-size:12px;color:var(--mute);cursor:pointer;margin-top:4px}
+.chatEmpty{color:var(--mute);font-size:13px;text-align:center;margin:auto 8px}
+#composer{flex:none;border-top:1px solid var(--line);padding-top:8px}
+#instr{width:100%;min-height:44px;max-height:160px;resize:none;display:block}
+#composer .row{margin:6px 0 0}#composer .grow{flex:1}
 .ax{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;margin:8px 0}
 .ax b{color:var(--acc)}
-.fb ul{margin:4px 0;padding-left:18px}
+.msg ul{margin:2px 0 4px;padding-left:18px}
 .tbl{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -92,7 +114,12 @@ td.good{color:var(--ok)}
 .tabs button{flex:1;border:0;border-radius:0;min-height:36px}.tabs button.on{background:var(--ink);color:var(--panel)}
 .seg button[data-m=move].on{background:var(--acc);color:#fff}
 .rbtn{width:42px;min-height:40px;padding:2px;font-size:18px}.rbtn.on{background:var(--acc);color:#fff}
-.xf .row>label:first-child{min-width:44px}.xf input[type=number]{width:70px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips button{min-height:40px}
+.tpanel{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
+.xg{display:grid;grid-template-columns:22px 42px 42px minmax(52px,1fr) 42px 42px;gap:5px;align-items:center;margin:6px 0}
+.xg button{padding:0;min-width:0}.xg input{width:100%;min-width:0}.xg>label{color:var(--mute);font-size:13px}
+.tg{display:grid;grid-template-columns:60px 1fr 1fr minmax(44px,auto);gap:5px;align-items:center;margin:6px 0}.tg>label{color:var(--mute);font-size:13px}.tg span{font-size:13px;color:var(--mute);text-align:right}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
 #edgeSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #edgeSvg line{stroke:var(--acc);stroke-width:3;stroke-dasharray:8 6}
 #app.edging #stage{cursor:crosshair}
@@ -134,24 +161,26 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
   <aside id="toolsP">
     <div class="rail"><button class="fold" data-fold="L" title="Show tools" aria-label="Show tools">›</button><button class="rbtn" data-rail="home" title="Home view" aria-label="Home view">⌂</button><button class="rbtn" data-rail="move" title="Move mode" aria-label="Move mode">✥</button><span class="vt">Tools</span></div>
     <div class="phead"><h2>Tools</h2><button class="fold" data-fold="L" title="Fold tools away" aria-label="Fold tools away">‹</button></div>
-    <h3>View</h3>
+    <div class="sec" data-sec="view"><h3 class="sh">View</h3><div class="sb">
     <div class="row"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button><button data-view="angle">Angle</button></div>
     <div class="row"><button id="face">Face selected</button><button id="lock">Lock view</button></div>
-    <h3>New layer</h3>
+    </div></div>
+    <div class="sec" data-sec="newlayer"><h3 class="sh">New layer</h3><div class="sb">
     <div class="row"><label>Through the centre</label><button data-add="Front">Front</button><button data-add="Side">Side</button><button data-add="Top">Top</button></div>
     <div class="row"><button data-add="View">Facing me</button><button id="addEdge">Draw its edge</button></div>
     <p class="note"><b>Facing me</b> puts a sheet through the centre, square to your view: turn the view, then drag it with the pen in Move to slide it into place. <b>Draw its edge</b>: draw a line across the screen and the sheet runs along it, straight away from you.</p>
     <div class="row"><button id="stack">Stack a copy</button><label for="gap">gap</label><input id="gap" type="number" value="20" step="1"><label>mm</label></div>
-    <h3 id="selH">Selected</h3>
+    </div></div>
+    <div class="sec" data-sec="selected"><h3 class="sh" id="selH">Selected</h3><div class="sb">
     <div id="layerEdit" class="box"></div>
-    <h3>Build without Claude</h3>
+    </div></div>
+    <div class="sec" data-sec="quick"><h3 class="sh">Build without Claude</h3><div class="sb">
     <div class="row"><button id="qLoft">Loft stacked sections</button></div>
     <div class="row"><button id="qExtrude">Extrude outline</button><input id="qDepth" type="number" value="20"><label>mm</label></div>
     <div class="row"><button id="qIntersect">Intersect two views</button><button id="qRevolve">Revolve outline</button></div>
-
-    <div id="pcConn" hidden><h3>Your PC</h3><p class="note" id="pcMsg">Use OpenSCAD, Blender and your image models on your PC through the ShapeJam connector.</p><div class="row"><button id="pcBtn">Connect to your PC</button></div></div>
-    <h3 id="dtH" hidden>Run a desktop tool yourself</h3>
-    <div id="dtools"></div>
+    </div></div>
+    <div class="sec" data-sec="pc" id="pcConn" hidden><h3 class="sh">Your PC</h3><div class="sb"><p class="note" id="pcMsg">Use OpenSCAD, Blender and your image models on your PC through the ShapeJam connector.</p><div class="row"><button id="pcBtn">Connect to your PC</button></div></div></div>
+    <div class="sec" data-sec="desk" id="dtH" hidden><h3 class="sh">Run a desktop tool yourself</h3><div class="sb"><div id="dtools"></div></div></div>
   </aside>
 
   <main id="stage">
@@ -165,22 +194,22 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <div class="rail"><button class="fold" data-fold="R" title="Show layers and Claude" aria-label="Show layers and Claude">‹</button><div id="railLayers" class="rlist"></div><span class="vt">Scene</span></div>
     <div class="phead"><div class="tabs" id="tabs" role="tablist"><button data-tab="scene" class="on" role="tab">Layers &amp; objects</button><button data-tab="claude" role="tab">Claude</button></div><button class="fold" data-fold="R" title="Fold away" aria-label="Fold away">›</button></div>
     <section id="tabScene">
-    <h3>Objects</h3>
-    <div id="parts"></div>
-    <h3>Layers</h3>
-    <div id="layerList"></div>
+    <div class="sec" data-sec="objects"><h3 class="sh">Objects</h3><div class="sb"><div id="parts"></div></div></div>
+    <div class="sec" data-sec="layers"><h3 class="sh">Layers</h3><div class="sb"><div id="layerList"></div></div></div>
     </section>
     <section id="tabClaude" hidden>
-    <textarea id="instr" placeholder="Say or type what to build or change. In Annotate mode, each mark you draw or tap adds [#1], [#2]… here so you can talk about that spot."></textarea>
-    <div id="live"></div>
-    <div class="row"><button id="mic">Talk</button><select id="tier"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><button id="build" class="primary">Build with Claude</button><button id="stop" hidden>Stop</button></div>
-    <div id="status"></div>
-    <div id="fb" class="fb"></div>
-    <h3>Fit check: model vs each layer</h3>
-    <div class="tbl" id="fit"></div>
+    <div id="cdet">
+    <div class="sec" data-sec="fit"><h3 class="sh">Fit check: model vs each layer<span class="sx" id="fitSum"></span></h3><div class="sb"><div class="tbl" id="fit"></div></div></div>
+    <div class="sec" data-sec="ctools"><h3 class="sh">Tools Claude can use</h3><div class="sb"><ul class="tools note" id="tools"></ul></div></div>
     <details><summary>Edit parts as JSON</summary><textarea id="json" spellcheck="false"></textarea><div class="row"><button id="applyJson">Apply JSON</button></div></details>
-    <h3>Tools Claude can use</h3>
-    <ul class="tools note" id="tools"></ul>
+    </div>
+    <div id="chat" aria-live="polite"></div>
+    <div id="composer">
+    <div id="status"></div>
+    <div id="live"></div>
+    <textarea id="instr" rows="2" placeholder="Message Claude. Ask for a change, or just press Send to build from your sketches. In Annotate mode, each mark adds [#1], [#2]… here."></textarea>
+    <div class="row"><button id="mic">Talk</button><select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><span class="grow"></span><button id="clearChat" title="Start a new conversation">Clear</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
+    </div>
     </section>
   </aside>
 
@@ -236,7 +265,8 @@ function toast(msg,ms=2600){const t=$('toast');t.textContent=msg;t.hidden=false;
 
 /* ---------- state ---------- */
 let S=blank(), mode='draw', projId=null;
-function blank(){return{name:'Untitled sketch',planes:[],strokes:[],parts:[],meshes:{},images:{},instruction:'',feedback:null,refCode:'',active:null,seq:1,markSeq:1,modelXf:{}};}
+let edTool={obj:'',layer:''};
+function blank(){return{name:'Untitled sketch',planes:[],strokes:[],parts:[],meshes:{},images:{},instruction:'',feedback:null,chat:[],refCode:'',active:null,seq:1,markSeq:1,modelXf:{}};}
 const uid=p=>p+(S.seq++);
 const plane=id=>S.planes.find(p=>p.id===id);
 function F(p){const O=V3(p.o),U=V3(p.u).normalize(),V=V3(p.v).normalize(),N=new THREE.Vector3().crossVectors(U,V).normalize();return{O,U,V,N,m:new THREE.Matrix4().makeBasis(U,V,N).setPosition(O)};}
@@ -466,7 +496,8 @@ function fitCheck(){
     out.push(row);}
   return out;}
 let lastFit=[];
-function renderFit(){lastFit=fitCheck();const el=$('fit');if(!lastFit.length){el.innerHTML='<p class="note">Appears once there is a model and a layer with drawing on it.</p>';return;}
+function renderFit(){lastFit=fitCheck();const el=$('fit');const off=lastFit.filter(r=>r.miss||Math.max(Math.abs(r.mw-r.sw),Math.abs(r.mh-r.sh))>3||(r.mean!=null&&r.mean>3)).length;$('fitSum').textContent=!lastFit.length?'':off?off+' off':'all close';$('fitSum').style.color=off?'var(--red)':'';
+  if(!lastFit.length){el.innerHTML='<p class="note">Appears once there is a model and a layer with drawing on it.</p>';return;}
   const c=(d)=>Math.abs(d)>3?'bad':'good';
   el.innerHTML='<table><thead><tr><th>Layer</th><th>Sketch</th><th>Model</th><th>Off</th><th>Error</th></tr></thead><tbody>'+lastFit.map(r=>r.miss?`<tr><td>${esc(r.name)}</td><td>${r1(r.sw)}×${r1(r.sh)}</td><td class="bad" colspan="3">model doesn't reach this layer</td></tr>`:
     `<tr><td>${esc(r.name)} <span class="note">${r.role==='section'?'section':'outline'}</span></td><td>${r1(r.sw)}×${r1(r.sh)}</td><td class="${c(Math.max(Math.abs(r.mw-r.sw),Math.abs(r.mh-r.sh)))}">${r1(r.mw)}×${r1(r.mh)}</td><td class="${c(Math.hypot(r.mcx-r.scx,r.mcy-r.scy))}">${r1(Math.hypot(r.mcx-r.scx,r.mcy-r.scy))}</td><td class="${r.mean!=null?c(r.mean):''}">${r.mean!=null?r1(r.mean)+' avg':'n/a'}</td></tr>`).join('')+'</tbody></table><p class="note">mm. Sizes are width (U) × height (V) on each layer. Error is the average gap between your stroke and the model\'s cut through a section layer.</p>';}
@@ -623,30 +654,38 @@ function renderLayers(){
   $('layerList').innerHTML=(S.planes.length?S.planes.map(p=>`<div class="layer ${p.id===S.active?'on':''}" data-id="${p.id}"><span class="sw" style="background:${esc(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="rl">${esc(p.role)}</span><button class="eye" data-eye="${p.id}">${p.visible?'Hide':'Show'}</button></div>`).join(''):'<p class="note">No layers yet. Add one below, then draw on it with the pen.</p>');
   const p=plane(S.active),el=$('layerEdit');
   $('selH').textContent=S.active===MODEL?'Selected: whole shape':isPartSel(S.active)?'Selected object':p?'Selected layer':'Selected';
+  const chips=(kind,list)=>`<div class="chips" role="group" aria-label="Tools">${list.map(([k,l])=>`<button data-edt="${kind},${k}" class="${edTool[kind]===k?'on':''}" aria-expanded="${edTool[kind]===k}">${l}</button>`).join('')}</div>`;
   if(isObj(S.active)){const n=S.strokes.filter(s=>s.kind==='surf').length,pt=selPart();
     if(isPartSel(S.active)&&!pt){el.innerHTML='<p class="note">That object is gone. Tap another one, or pick it in Layers &amp; objects.</p>';return;}
-    const x=pt||S.modelXf||{},mv=x.move||[0,0,0],rs=x.resize??1,k=Array.isArray(rs)?rs[0]:rs;
-    el.innerHTML=(pt?`<div class="row"><input id="onote" type="text" value="${esc(pt.note||'')}" placeholder="${esc(pt.type)}" style="flex:1" aria-label="Object name"></div>
-    <div class="row"><label for="oop">Combine</label><select id="oop"><option value="add">Add</option><option value="subtract">Cut away</option><option value="intersect">Keep overlap</option></select><span class="note">${esc(pt.type)}</span></div>`:'')
-    +`<div class="xf">${['X','Y','Z'].map((a,i)=>`<div class="row"><label>${a===('X')?'Move X':a}</label><button data-xm="${i},-10">−10</button><button data-xm="${i},-1">−1</button><input type="number" data-xi="${i}" value="${r1(+mv[i]||0)}" step="1" aria-label="Move ${a} mm"><button data-xm="${i},1">+1</button><button data-xm="${i},10">+10</button></div>`).join('')}
-    <div class="row"><label>Turn</label>${['X','Y','Z'].map((a,i)=>`<button data-xt="${i},-15">${a} −15°</button><button data-xt="${i},15">${a} +15°</button>`).join('')}</div>
-    <div class="row"><label>Size</label><button data-xs="0.9">−10%</button><input id="xsz" type="number" value="${Math.round(k*100)}" step="5" aria-label="Size percent"><label>%</label><button data-xs="1.1">+10%</button></div></div>
-    <div class="row">${hasXf(x)?'<button id="xreset">Reset placement</button>':''}${pt?`<button id="ohide">${pt.hidden?'Show':'Hide'}</button><button id="odel" class="red">Delete</button>`:''}</div>
-    <p class="note">${hasModel?'The pen draws on the shape while this is selected; Move drags '+(pt?'this object':'the whole shape')+' across your view.':'There is no shape yet. Build one first.'}</p>${n?`<div class="row"><button id="sclear">Clear surface drawing (${n})</button></div>`:''}`;
-    if(pt)$('oop').value=pt.op||'add';return;}
+    const x=pt||S.modelXf||{},mv=x.move||[0,0,0],tn=x.turn||[0,0,0],rs=x.resize??1,k=Array.isArray(rs)?rs[0]:rs;
+    const tools=[['move','Move'],['turn','Turn'],['size','Size']];if(pt)tools.push(['combine','Combine']);
+    if(!tools.some(t=>t[0]===edTool.obj))edTool.obj='';
+    const T=edTool.obj;
+    const panel=T==='move'?['X','Y','Z'].map((a,i)=>`<div class="xg"><label>${a}</label><button data-xm="${i},-10">−10</button><button data-xm="${i},-1">−1</button><input type="number" data-xi="${i}" value="${r1(+mv[i]||0)}" step="1" aria-label="Move ${a} mm"><button data-xm="${i},1">+1</button><button data-xm="${i},10">+10</button></div>`).join('')+'<p class="note">mm. Or turn on Move and drag it with the pen.</p>'
+      :T==='turn'?['X','Y','Z'].map((a,i)=>`<div class="tg"><label>About ${a}</label><button data-xt="${i},-15">−15°</button><button data-xt="${i},15">+15°</button><span>${Math.round(+tn[i]||0)}°</span></div>`).join('')
+      :T==='size'?`<div class="row"><button data-xs="0.9">−10%</button><input id="xsz" type="number" value="${Math.round(k*100)}" step="5" style="width:80px" aria-label="Size percent"><label>%</label><button data-xs="1.1">+10%</button></div>`
+      :T==='combine'?`<div class="row"><select id="oop" style="flex:1" aria-label="Combine"><option value="add">Add to the shape</option><option value="subtract">Cut away from it</option><option value="intersect">Keep only the overlap</option></select></div>`:'';
+    el.innerHTML=(pt?`<div class="row"><input id="onote" type="text" value="${esc(pt.note||'')}" placeholder="${esc(pt.type)}" style="flex:1" aria-label="Object name"></div>`:'')
+    +chips('obj',tools)+(panel?`<div class="tpanel">${panel}</div>`:'')
+    +`<div class="acts">${hasXf(x)?'<button id="xreset">Reset placement</button>':''}${pt?`<button id="ohide">${pt.hidden?'Show':'Hide'}</button>`:''}${n?`<button id="sclear">Clear surface drawing (${n})</button>`:''}${pt?'<button id="odel" class="red">Delete</button>':''}</div>`
+    +(hasModel?'':'<p class="note">There is no shape yet. Build one first.</p>');
+    if(pt&&$('oop'))$('oop').value=pt.op||'add';return;}
   if(!p){el.innerHTML='<p class="note">Tap a layer or the shape with a finger, or pick one in Layers &amp; objects.</p>';return;}
   const f=F(p),off=r1(f.O.dot(f.N)),lim=Math.max(300,Math.ceil((Math.abs(off)+50)/50)*50);
-  el.innerHTML=`<div class="row"><input id="lname" type="text" value="${esc(p.name)}" style="flex:1" aria-label="Layer name"></div>
-  <div class="row"><label for="lrole">Role</label><select id="lrole"><option value="outline">Outline (a view of the object)</option><option value="section">Section (a cut through it)</option><option value="reference">Reference only</option></select></div>
-  <div class="row"><label for="ldep">Depth</label><input id="ldep" type="range" min="${-lim}" max="${lim}" step="1" value="${off}" style="flex:1" aria-label="Depth along normal"></div>
-  <div class="row"><label>Move</label><button data-mv="-10">−10</button><button data-mv="-1">−1</button><input id="loff" type="number" value="${off}" step="1" aria-label="Offset along normal"><button data-mv="1">+1</button><button data-mv="10">+10</button></div>
-  <div class="row"><label>Tilt</label><button data-rot="u,-15">−15°</button><button data-rot="u,15">+15°</button><label>Turn</label><button data-rot="v,-15">−15°</button><button data-rot="v,15">+15°</button></div>
-  <div class="row"><label>Spin</label><button data-rot="n,-15">−15°</button><button data-rot="n,15">+15°</button><label for="lsize">Size</label><input id="lsize" type="number" value="${p.size}" step="10"></div>
-  ${p.image?`<div class="row"><label for="lop">Picture</label><input id="lop" type="range" min="0" max="1" step=".05" value="${p.imgOpacity??.6}"><button id="lnoimg">Remove</button></div>`:''}
-  <div class="row"><button id="lclear">Clear drawing</button><button id="ldel" class="red">Delete layer</button></div>`;
-  $('lrole').value=p.role||'outline';}
+  const tools=[['role','Role'],['depth','Depth'],['rotate','Rotate'],['size','Size']];if(p.image)tools.push(['picture','Picture']);
+  if(!tools.some(t=>t[0]===edTool.layer))edTool.layer='';
+  const T=edTool.layer,RL={outline:'Outline',section:'Section',reference:'Reference'};
+  const panel=T==='role'?`<div class="row"><select id="lrole" style="flex:1" aria-label="Role"><option value="outline">Outline (a view of the object)</option><option value="section">Section (a cut through it)</option><option value="reference">Reference only</option></select></div>`
+    :T==='depth'?`<div class="row"><input id="ldep" type="range" min="${-lim}" max="${lim}" step="1" value="${off}" style="flex:1" aria-label="Depth along normal"></div><div class="xg"><label></label><button data-mv="-10">−10</button><button data-mv="-1">−1</button><input id="loff" type="number" value="${off}" step="1" aria-label="Offset along normal"><button data-mv="1">+1</button><button data-mv="10">+10</button></div><p class="note">mm along the layer's facing direction. Or turn on Move and drag it with the pen.</p>`
+    :T==='rotate'?[['u','Tilt'],['v','Turn'],['n','Spin']].map(([a,l])=>`<div class="tg"><label>${l}</label><button data-rot="${a},-15">−15°</button><button data-rot="${a},15">+15°</button><span></span></div>`).join('')
+    :T==='size'?`<div class="row"><input id="lsize" type="number" value="${p.size}" step="10" style="width:90px" aria-label="Layer size"><label>mm square</label></div>`
+    :T==='picture'?`<div class="row"><label for="lop">Fade</label><input id="lop" type="range" min="0" max="1" step=".05" value="${p.imgOpacity??.6}" style="flex:1"><button id="lnoimg">Remove</button></div>`:'';
+  el.innerHTML=`<div class="row"><input id="lname" type="text" value="${esc(p.name)}" style="flex:1" aria-label="Layer name"><span class="note">${esc(RL[p.role]||p.role||'')}</span></div>`
+  +chips('layer',tools)+(panel?`<div class="tpanel">${panel}</div>`:'')
+  +`<div class="acts"><button id="lclear">Clear drawing</button><button id="ldel" class="red">Delete layer</button></div>`;
+  if($('lrole'))$('lrole').value=p.role||'outline';}
 $('layerList').addEventListener('click',e=>{const eye=e.target.closest('[data-eye]');if(eye){const p=plane(eye.dataset.eye);commit(()=>p.visible=!p.visible);return;}const r=e.target.closest('.layer');if(r){S.active=r.dataset.id;changed(false);}});
-$('app').addEventListener('click',e=>{const t=e.target;const xb=t.closest('[data-xm],[data-xt],[data-xs],#xreset,#ohide,#odel');if(xb){xfClick(xb);return;}
+$('app').addEventListener('click',e=>{const t=e.target;const et=t.closest('[data-edt]');if(et){const[k,v]=et.dataset.edt.split(',');edTool[k]=edTool[k]===v?'':v;renderLayers();return;}const xb=t.closest('[data-xm],[data-xt],[data-xs],#xreset,#ohide,#odel');if(xb){xfClick(xb);return;}
   const vw=t.closest('[data-view]');if(vw){snapView(vw.dataset.view);return;}
   const rl=t.closest('[data-rail]');if(rl){if(rl.dataset.rail==='home')homeView();else setMode(mode==='move'?'draw':'move');return;}
   const pk=t.closest('[data-pick]');
@@ -808,8 +847,8 @@ ${st}
 MARKS (numbered spots the user drew or tapped; the user's words refer to them as [#n])
 ${marks}
 ${surf?`\nCURVES DRAWN ON THE MODEL SURFACE (world [x,y,z] points; the user drew these onto the current shape from their viewpoint, so they follow its surface in 3D: treat them as guides, e.g. where an edge, rib, groove, seam or change of shape should run, and make the new model's surface follow them)\n${surf}\n`:''}
-USER SAYS
-${S.instruction.trim()||'(nothing; build what the sketches show)'}
+${chatHistory()}USER SAYS (their newest message)
+${(askText??S.instruction).trim()||'(nothing; build what the sketches show)'}
 
 CURRENT MODEL (parts applied in order)
 ${S.parts.length?JSON.stringify(S.parts):'none yet'}${hasXf(S.modelXf)?'\nWHOLE-MODEL PLACEMENT the user applied on top of all parts (same keys, about the centre of everything): '+JSON.stringify(S.modelXf):''}
@@ -831,12 +870,15 @@ HOW TO WORK
 - Make the model agree with every layer at once, using the fit check. Where layers disagree, pick one and say so.
 - The user's words and marks override your own reading of the sketches.
 - When refining, return the WHOLE new parts list, changing only what needs to change.
+- This is a conversation. If the newest message only asks a question or chats and asks for no change, answer it in feedback.summary (up to a short paragraph) and return the current parts unchanged.
 - Printable: closed solids, walls at least 1.2 mm, nothing floating.
 
 REPLY with only this JSON:
 {"parts":[...],"feedback":{"summary":"one or two sentences: what you built and the main thing to check","x":"what the sketches fix in X and anything off","y":"same for Y","z":"same for Z","marks":[{"n":1,"reply":"what you did about mark 1"}],"guessed":["what the sketches don't show that you inferred"],"questions":["at most 2 questions whose answers would change the model"]}}`;}
 const CODES={not_granted:'Claude was not allowed for this page. Building without Claude still works.',sampling_disabled:'Claude is not available on this account.',rate_limited:'Claude is busy or your usage limit is reached. Try again in a bit.',session_expired:'Sign in to Claude again, then retry.',refused:'Claude declined this request. Try rewording it.',invalid_json:'Claude answered in a form the app could not read. Try again.',empty_completion:'Claude returned nothing. Try again with a shorter request.',prompt_too_large:'Too much drawing to send at once. Hide some layers and retry.',image_rejected:'A view image was rejected. Try again.'};
-async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;S.instruction=$('instr').value;ctl=new AbortController();$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
+let askText=null;
+async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const said=$('instr').value.trim();askText=said;
+  pushChat({role:'me',text:said||'Build from my sketches.'});$('instr').value='';S.instruction='';fitBox();save();ctl=new AbortController();$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
   try{let imgs=[],ids=[],res,assets=null;
     if(sample){const lim=await sample.limits().catch(()=>null);const maxImg=lim?.images?.maxCount||0;
       if(maxImg){imgs.push(await toBlob(shotCanvas(1280)));const ls=await layerShots(Math.min(3,maxImg-1));imgs.push(...ls.map(x=>x.blob));ids=ls.map(x=>x.p.id);}
@@ -849,17 +891,36 @@ async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;S.instr
       res=await bridgeClaude(buildPrompt(imgs.length,ids),imgs,ids);
       if(res&&Array.isArray(res.parts)){$('status').textContent='Fetching results from your PC…';assets=await pullAssets(res);}}
     if(!res||!Array.isArray(res.parts))throw{code:'invalid_json'};
-    commit(()=>{if(assets)applyAssets(assets);S.parts=res.parts.filter(p=>p&&typeof p==='object');S.feedback=res.feedback||null;S.isExample=false;});
+    const newParts=res.parts.filter(p=>p&&typeof p==='object'),same=JSON.stringify(newParts)===JSON.stringify(S.parts);
+    commit(()=>{if(assets)applyAssets(assets);S.parts=newParts;S.feedback=res.feedback||null;S.isExample=false;});
     const used=[...(res.tool_log||[]).filter(t=>!t.error).map(t=>t.tool),...deskUsed].map(t=>t.replace(/_/g,' '));
-    $('status').textContent=(model.errs.length?`Built with ${model.errs.length} problem(s); press Build again and Claude will see them.`:'Built. Check the fit table, mark anything off, and build again.')+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');}
-  catch(e){$('status').textContent=e?.code==='cancelled'?'Stopped.':(CODES[e?.code]||(e?.code==='bridge'?'Your PC reported a problem: '+e.message:'Something went wrong reaching Claude. Try again.'));}
-  finally{ctl=null;$('build').disabled=!(sample||bridge?.claude?.ok);$('stop').hidden=true;}}
+    const meta=(same?'Model unchanged.':model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
+    $('status').textContent='';pushChat({role:'cl',fb:res.feedback||{summary:'Done.'},meta});}
+  catch(e){$('status').textContent='';pushChat({role:'cl',err:e?.code==='cancelled'?'Stopped.':(CODES[e?.code]||(e?.code==='bridge'?'Your PC reported a problem: '+e.message:'Something went wrong reaching Claude. Try again.'))});
+    if(said&&!$('instr').value){$('instr').value=said;S.instruction=said;fitBox();}}
+  finally{askText=null;ctl=null;$('build').disabled=!(sample||bridge?.claude?.ok);$('stop').hidden=true;$('clearChat').hidden=!S.chat?.length;save();}}
 $('build').onclick=runClaude;$('stop').onclick=()=>ctl?.abort();
-function renderFb(){const f=S.feedback,el=$('fb');if(!f){el.innerHTML='';$('build').textContent=S.parts.length?'Refine with Claude':'Build with Claude';return;}$('build').textContent='Refine with Claude';
-  const li=a=>Array.isArray(a)&&a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'';
-  el.innerHTML=`<div class="box"><p>${esc(f.summary)}</p><div class="ax"><b>X</b><span>${esc(f.x)}</span><b>Y</b><span>${esc(f.y)}</span><b>Z</b><span>${esc(f.z)}</span></div>
-  ${Array.isArray(f.marks)&&f.marks.length?'<h3>Your marks</h3><ul>'+f.marks.map(m=>`<li><b>#${esc(m.n)}</b> ${esc(m.reply)}</li>`).join('')+'</ul>':''}
-  ${f.guessed?.length?'<h3>Guessed</h3>'+li(f.guessed):''}${f.questions?.length?'<h3>Questions</h3>'+li(f.questions):''}</div>`;}
+function chatHistory(){const h=(S.chat||[]).slice(0,-1).slice(-10).map(m=>m.role==='me'?'User: '+m.text.slice(0,600):m.fb?'You: '+String(m.fb.summary||'').slice(0,600):'').filter(Boolean);
+  return h.length?'CONVERSATION SO FAR (oldest first; the newest message is below)\n'+h.join('\n')+'\n\n':'';}
+function pushChat(m){if(!Array.isArray(S.chat))S.chat=[];m.at=Date.now();S.chat.push(m);if(S.chat.length>80)S.chat.splice(0,S.chat.length-80);renderChat(true);save();}
+function fbHtml(f,full){const li=a=>Array.isArray(a)&&a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'';
+  const axes=[['X',f.x],['Y',f.y],['Z',f.z]].filter(a=>a[1]);
+  const det=`${axes.length?'<div class="ax">'+axes.map(a=>`<b>${a[0]}</b><span>${esc(a[1])}</span>`).join('')+'</div>':''}${Array.isArray(f.marks)&&f.marks.length?'<h4>Your marks</h4><ul>'+f.marks.map(m=>`<li><b>#${esc(m.n)}</b> ${esc(m.reply)}</li>`).join('')+'</ul>':''}${f.guessed?.length?'<h4>Guessed</h4>'+li(f.guessed):''}`;
+  const q=f.questions?.length?'<h4>Questions</h4>'+li(f.questions):'';
+  return `<p>${esc(f.summary||'')}</p>${det?(full?det:'<details><summary>Details</summary>'+det+'</details>'):''}${q}`;}
+function renderChat(scroll){const el=$('chat');if(!el)return;
+  if(!Array.isArray(S.chat))S.chat=[];if(!S.chat.length&&S.feedback)S.chat.push({role:'cl',fb:S.feedback});
+  const lastCl=S.chat.map(m=>m.role).lastIndexOf('cl');
+  el.innerHTML=S.chat.length?S.chat.map((m,i)=>m.role==='me'?`<div class="msg me">${esc(m.text)}</div>`:
+    `<div class="msg cl${m.err?' err':''}">${m.err?esc(m.err):fbHtml(m.fb||{},i===lastCl)}${m.meta?`<div class="meta">${esc(m.meta)}</div>`:''}</div>`).join(''):
+    '<p class="chatEmpty">Draw on your layers, then tell Claude what you want, or just press Send to build from the sketches.</p>';
+  $('clearChat').hidden=!S.chat.length||!!ctl;
+  if(scroll!==false)el.scrollTop=el.scrollHeight;}
+function renderFb(){renderChat(false);}
+function fitBox(){const t=$('instr');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight+2)+'px';}
+$('instr').addEventListener('input',fitBox);
+$('instr').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();if(!$('build').disabled)runClaude();}});
+$('clearChat').onclick=()=>{if(!S.chat?.length||!confirm('Clear the conversation? The model stays as it is.'))return;S.chat=[];S.feedback=null;renderChat();save();};
 
 /* dictation */
 function micSetup(){const b=$('mic');if(!dict){b.hidden=true;$('live').textContent='';$('instr').placeholder+=' Your keyboard\'s mic key also works for dictation.';return;}
@@ -1142,6 +1203,13 @@ $('askBtn').onclick=()=>{setTab('claude');if(matchMedia('(max-width:1000px)').ma
   else if($('app').classList.contains('foldR')){let f={};try{f=JSON.parse(localStorage.getItem('ps-fold')||'{}');}catch(e){}f.R=false;try{localStorage.setItem('ps-fold',JSON.stringify(f));}catch(e){}applyFold();}
   $('instr').focus({preventScroll:true});};
 /* fold either panel to a thin rail; remembered per device */
+const SEC_SHUT={fit:true,ctools:true};
+function secState(){let f={};try{f=JSON.parse(localStorage.getItem('ps-sec')||'{}');}catch(e){}return f;}
+function applySecs(){const f=secState();for(const d of document.querySelectorAll('.sec')){const k=d.dataset.sec,shut=k in f?!!f[k]:!!SEC_SHUT[k];d.classList.toggle('shut',shut);const h=d.querySelector(':scope>.sh');h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded',String(!shut));}}
+function toggleSec(d){const f=secState();f[d.dataset.sec]=!d.classList.contains('shut');try{localStorage.setItem('ps-sec',JSON.stringify(f));}catch(e){}applySecs();}
+document.addEventListener('click',e=>{const h=e.target.closest('.sec>.sh');if(h)toggleSec(h.parentElement);});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const h=e.target.closest&&e.target.closest('.sec>.sh');if(h){e.preventDefault();toggleSec(h.parentElement);}});
+applySecs();
 function applyFold(){let f={};try{f=JSON.parse(localStorage.getItem('ps-fold')||'{}');}catch(e){}$('app').classList.toggle('foldL',!!f.L);$('app').classList.toggle('foldR',!!f.R);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fold]');if(!b)return;
   if(matchMedia('(max-width:1000px)').matches){b.closest('aside').classList.remove('open');return;}

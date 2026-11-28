@@ -5,4 +5,4 @@
 - Desktop tools live in `bridge/tools/*.py` (or `command_tools` in `bridge.json`). Every tool input must have a tight schema: `validate_args` in `server.py` enforces it before a tool runs.
 - Never commit `bridge/bridge.json`, anything under `bridge/data/`, tunnel addresses, tailnet names, tokens, approval codes, user names or local paths. Check `git status` and `git diff --cached` before every commit.
 - Don't loosen the connector's protections (approval code, redirect allowlist, 127.0.0.1 binding, address check, tool allowlist, input checks) to make something work; raise it with the user instead.
-- Changes go on a branch with a pull request against `main`.
+- `app/plane-sketch.html` mirrors the published claude.ai artifact and is synced to `main` directly. Bridge and connector changes go on a branch with a pull request against `main`.
