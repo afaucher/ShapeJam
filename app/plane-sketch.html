@@ -231,7 +231,7 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <div id="status"></div>
     <div id="live"></div>
     <textarea id="instr" rows="2" placeholder="Message Claude. Ask for a change, or just press Send to build from your sketches. In Annotate mode, each mark adds [#1], [#2]… here."></textarea>
-    <div class="row"><button id="mic">Talk</button><select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><span class="grow"></span><button id="saveChat" title="Save the conversation as a text file">Save</button><button id="clearChat" title="Start a new conversation">Clear</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
+    <div class="row"><button id="mic">Talk</button><select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><select id="rounds" aria-label="Most rounds Claude takes on its own per Send" title="Most rounds Claude takes on its own per Send"><option value="">Until done</option><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option><option value="10">10 rounds</option><option value="20">20 rounds</option></select><span class="grow"></span><button id="saveChat" title="Save the conversation as a text file">Save</button><button id="clearChat" title="Start a new conversation">Clear</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
     </div>
     </div></div>
   </aside>
@@ -1071,6 +1071,7 @@ HOW TO WORK
 - Make the model agree with every layer at once, using the fit check. Where layers disagree, pick one and say so.
 - The user's words and marks override your own reading of the sketches.
 - When refining, return the WHOLE new parts list, changing only what needs to change.
+- You work in rounds. After each reply the app builds your parts, takes fresh views and, if you set "next", sends everything back to you so you can check what you built and carry on, with no user input in between. Do as much as you can each round; set "next" to the next step while anything is left (checking that the result lines up counts); leave it out once the request is done, or when only the user can decide.
 - Act, don't ask. Do what the newest message asks in this reply, picking sensible sizes yourself where nothing says; the user will look at the model and iterate. Don't hold back a change to ask about it.
 - Be terse. The user sees the model, so don't restate it, describe the sketches back, or repeat earlier status.
 - This is a conversation. If the newest message only asks a question and asks for no change, answer it in feedback.summary (a few sentences at most) and return the current parts unchanged.
@@ -1082,7 +1083,7 @@ HOW TO WORK
 - To move, turn or resize the whole model at once, return "model" with move, turn and resize (replaces the whole-model placement; {} clears it).
 
 REPLY with only this JSON:
-{"parts":[...],"features":[{"name":"front-left wheel centre","at":[x,y,z],"seen":{"L1":[u,v]}}],"align":["L1"],"trace":["L1"],"layers":[{"id":"L2","picture":{"center":[u,v],"width":120,"rotate":0,"mirror":false,"opacity":0.6}}],"model":{"move":[0,0,0],"turn":[0,0,0],"resize":1},"feedback":{"summary":"one short sentence: what you changed (or the answer, if they only asked something)","marks":[{"n":1,"reply":"a few words on what you did","done":true}],"x":"","y":"","z":"","guessed":[],"question":""}}
+{"parts":[...],"features":[{"name":"front-left wheel centre","at":[x,y,z],"seen":{"L1":[u,v]}}],"align":["L1"],"trace":["L1"],"layers":[{"id":"L2","picture":{"center":[u,v],"width":120,"rotate":0,"mirror":false,"opacity":0.6}}],"model":{"move":[0,0,0],"turn":[0,0,0],"resize":1},"next":"what you will do next round (leave out when done)","feedback":{"summary":"one short sentence: what you changed (or the answer, if they only asked something)","marks":[{"n":1,"reply":"a few words on what you did","done":true}],"x":"","y":"","z":"","guessed":[],"question":""}}
 - features: optional; when given it replaces the list, so include every feature you want kept. "at" is the settled world position; "seen" is optional, per layer, where the feature sits in that layer's picture now. align and trace: optional lists of layer ids.
 - layers and model: optional; include them only to change placement. In "picture", give only the keys you change; center is in the layer's u,v (mm), width in mm (height follows the picture's shape), rotate in degrees about the layer normal.
 - marks: one entry per mark to fix; "done" false only if you could not handle it. Leave labels out.
@@ -1093,9 +1094,11 @@ const CODES={not_granted:'Claude was not allowed for this page. Building without
 let askText=null;
 function markText(said){if(!said)return;for(const sen of said.split(/(?<=[.!?\n])\s+/)){const ns=[...sen.matchAll(/\[#(\d+)\]/g)].map(m=>+m[1]);if(!ns.length)continue;const t=sen.replace(/\[#\d+\]/g,'').replace(/\s+/g,' ').trim().replace(/^[,;:\-\s]+/,'').slice(0,120);if(!t)continue;
   for(const n of ns){const m=S.strokes.find(s=>s.kind==='note'&&s.mark===n);if(m&&!m.text)m.text=t;}}}
+function stateHash(){return JSON.stringify([S.parts,S.modelXf,S.planes.map(p=>[p.id,p.img,p.imgOpacity,p.o]),S.features,S.strokes.length,S.strokes.filter(s=>s.done).length]);}
 async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const said=$('instr').value.trim();askText=said;markText(said);
   pushChat({role:'me',text:said||'Build from my sketches.'});$('instr').value='';S.instruction='';fitBox();save();ctl=new AbortController();setBusy(true);$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
-  try{let imgs=[],ids=[],res,assets=null;await prepPics();
+  const seen=new Set([stateHash()]),lim=+$('rounds').value||0;let rnd=1;
+  try{for(let round=1;;round++){rnd=round;let imgs=[],ids=[],res,assets=null;await prepPics();
     if(sample){const lim=await sample.limits().catch(()=>null);const maxImg=lim?.images?.maxCount||0;
       const vw=await claudeViews(maxImg);imgs=vw.imgs;ids=vw.ids;
       let prompt=buildPrompt(vw),dtools;deskUsed=[];
@@ -1122,12 +1125,18 @@ async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const s
       for(const r of (Array.isArray(res.feedback?.marks)?res.feedback.marks:[])){if(!r||r.done===false)continue;const m=S.strokes.find(s=>s.kind==='note'&&s.mark===+r.n&&!s.keep&&!s.done);if(m){m.done=true;doneN.push(m.mark);}}});
     const used=[...(res.tool_log||[]).filter(t=>!t.error).map(t=>t.tool),...deskUsed].map(t=>t.replace(/_/g,' '));
     const meta=(nFeat!=null?`Set ${nFeat} feature point${nFeat===1?'':'s'}. `:'')+(aligned.length?`Lined up the picture${aligned.length>1?'s':''} on ${aligned.join(', ')} to the feature points. `:'')+(traced.length?`Traced the picture on ${traced.join(', ')} into a drawing. `:'')+(placed.length?'Placed '+placed.join(' and ')+'. ':'')+(same?(placed.length||aligned.length||traced.length?'':'Model unchanged.'):model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(doneN.length?` Marked ${doneN.map(n=>'#'+n).join(', ')} done.`:'')+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
-    $('status').textContent='';pushChat({role:'cl',fb:res.feedback||{summary:'Done.'},meta:meta.trim()});}
+    const nx=typeof res.next==='string'?res.next.trim().slice(0,300):'',h=stateHash(),stall=seen.has(h);seen.add(h);
+    const go=!!nx&&!stall&&!res.feedback?.question&&!(lim&&round>=lim)&&!ctl.signal.aborted;
+    const tail=!nx?'':stall?' Stopped: that round changed nothing new.':res.feedback?.question?'':lim&&round>=lim?` Stopped after ${round} round${round>1?'s':''} (your limit). Next would be: ${nx}`:go?` Carrying on: ${nx}`:'';
+    $('status').textContent='';pushChat({role:'cl',fb:res.feedback||{summary:'Done.'},meta:(meta.trim()+tail).trim()});
+    if(!go)break;askText=`(Automatic round ${round+1}; the user is not typing. Their request was: "${said||'build what the sketches show'}".) Your plan for this round: ${nx}. Look at the fresh views and the fit check, fix whatever is off, and do this step. Leave "next" out once the request is fully done.`;
+    $('status').textContent=`Round ${round+1}: ${nx}`;}}
   catch(e){$('status').textContent='';pushChat({role:'cl',err:e?.code==='cancelled'?'Stopped.':(CODES[e?.code]||(e?.code==='bridge'?'Your PC reported a problem: '+e.message:'Something went wrong reaching Claude. Try again.'))});
-    if(said&&!$('instr').value){$('instr').value=said;S.instruction=said;fitBox();}}
+    if(rnd===1&&said&&!$('instr').value){$('instr').value=said;S.instruction=said;fitBox();}}
   finally{askText=null;ctl=null;setBusy(false);$('build').disabled=!(sample||bridge?.claude?.ok);$('stop').hidden=true;$('clearChat').hidden=!S.chat?.length;save();}}
+$('rounds').value=String(lsGet('ps-rounds','')||'');$('rounds').onchange=()=>lsSet('ps-rounds',$('rounds').value);
 $('build').onclick=runClaude;$('stop').onclick=()=>ctl?.abort();
-function chatHistory(){const h=(S.chat||[]).slice(0,-1).slice(-10).map(m=>m.role==='me'?'User: '+m.text.slice(0,600):m.fb?'You: '+String(m.fb.summary||'').slice(0,600):'').filter(Boolean);
+function chatHistory(){const c=S.chat||[],h=(c.at(-1)?.role==='me'?c.slice(0,-1):c).slice(-10).map(m=>m.role==='me'?'User: '+m.text.slice(0,600):m.fb?'You: '+String(m.fb.summary||'').slice(0,600):'').filter(Boolean);
   return h.length?'CONVERSATION SO FAR (oldest first; the newest message is below)\n'+h.join('\n')+'\n\n':'';}
 function pushChat(m){if(!Array.isArray(S.chat))S.chat=[];m.at=Date.now();S.chat.push(m);if(S.chat.length>80)S.chat.splice(0,S.chat.length-80);renderChat(true);save();}
 function fbHtml(f,full){const li=a=>Array.isArray(a)&&a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'';
