@@ -1,0 +1,104 @@
+{
+  "host": "127.0.0.1",
+  "port": 8765,
+  "claude": {
+    "route": "auto",
+    "models": {
+      "quick": "claude-haiku-5-5",
+      "default": "claude-opus-5-5",
+      "complex": "claude-opus-5-5"
+    },
+    "effort": {
+      "quick": "low",
+      "default": "medium",
+      "complex": "high"
+    },
+    "max_tool_rounds": 8
+  },
+  "openscad": "",
+  "blender": "",
+  "command_tools": [
+    {
+      "name": "image_to_3d",
+      "enabled": false,
+      "description": "Turn a picture into a 3D mesh with the image-to-3D model on the user's PC. Slow (a minute or more per result). Good for organic shapes that are easier to show as a picture than to build from parts. The mesh comes back at its own scale and position: scale and move it to fit the sketches, and run blender_mesh remesh on it before booleans.",
+      "inputs": {
+        "image": {
+          "format": "image",
+          "description": "the picture to turn into 3D"
+        },
+        "variants": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "default": 1,
+          "description": "how many different results to make"
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "command": [
+        "C:\\path\\to\\your\\model\\venv\\Scripts\\python.exe",
+        "C:\\path\\to\\your\\model\\run.py",
+        "--image",
+        "{image}",
+        "--output-dir",
+        "{output_dir}",
+        "--num",
+        "{variants}"
+      ],
+      "cwd": "C:\\path\\to\\your\\model",
+      "outputs": "meshes",
+      "timeout": 1800
+    },
+    {
+      "name": "image_to_image",
+      "enabled": false,
+      "description": "Redraw a picture with the image model on the user's PC, guided by a text prompt: for example turn the annotated 3D view or a rough layer sketch into a clean drawing or render. The result comes back to you as a picture, and you can put it on a layer with layer_images so the user can trace it, or pass it to image_to_3d.",
+      "inputs": {
+        "image": {
+          "format": "image",
+          "description": "the picture to start from"
+        },
+        "prompt": {
+          "type": "string",
+          "description": "what the new picture should show"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.6,
+          "description": "how far to move away from the input picture"
+        }
+      },
+      "required": [
+        "image",
+        "prompt"
+      ],
+      "command": [
+        "C:\\path\\to\\your\\imagemodel\\venv\\Scripts\\python.exe",
+        "C:\\path\\to\\your\\imagemodel\\img2img.py",
+        "--input",
+        "{image}",
+        "--prompt",
+        "{prompt}",
+        "--strength",
+        "{strength}",
+        "--output",
+        "{output}"
+      ],
+      "cwd": "C:\\path\\to\\your\\imagemodel",
+      "outputs": "images",
+      "output_ext": ".png",
+      "timeout": 900
+    }
+  ],
+  "connector": {
+    "enabled": false,
+    "port": 8766,
+    "public_url": "",
+    "ip_check": "log"
+  }
+}
