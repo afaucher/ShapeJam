@@ -120,6 +120,8 @@ class Connector:
         with LOCK:
             with open(self.audit_path, "a", encoding="utf-8") as f:
                 f.write(line + "\n")
+            # the same record in the bridge window, so you can watch connections and requests as they happen
+            print(f"  {time.strftime('%H:%M:%S')}  {'ok  ' if ok else 'FAIL'}  {what:<14} {str(ip):<15} {str(detail)[:120]}".rstrip(), flush=True)
 
     def resource(self):
         return self.base + "/mcp"

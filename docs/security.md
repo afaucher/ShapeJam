@@ -19,7 +19,7 @@ The Plane Sketch page on claude.ai reaches your PC through a claude.ai custom co
 | OpenSCAD | `include`, `use`, `surface` and any `import` other than a mesh you passed in are refused | OpenSCAD can read any file on disk otherwise. |
 | Blender | A fixed list of operations with clamped numbers | Claude never sends Blender code. |
 | Load | 60 jobs an hour, 3 running at once | Limits damage from a runaway loop. |
-| Record | `data/connector/audit.log` | One line per request: time, address, operation, result. Never tokens or file contents; OpenSCAD code is logged as a hash. |
+| Record | `data/connector/audit.log`, echoed in the bridge window | One line per request: time, address, operation, result. Never tokens or file contents; OpenSCAD code is logged as a hash. |
 
 ## What's left, honestly
 
