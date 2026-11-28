@@ -103,7 +103,7 @@ h3{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:500}
 .mk input{flex:1;min-width:0;min-height:32px;font-size:13px}
 .mk button{min-height:32px;padding:2px 8px;font-size:12px}
 .pin{pointer-events:auto;cursor:pointer}.pin.lab{background:var(--acc);font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pin.done{background:var(--mute);opacity:.6}.pin.on{outline:3px solid var(--ink);outline-offset:1px}
+.pin.done{background:var(--mute);opacity:.6}.pin.feat{background:#1d7a46;font-weight:600;font-size:11px;height:20px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}.pin.on{outline:3px solid var(--ink);outline-offset:1px}
 .part .caret{min-height:28px;min-width:30px;padding:0 6px;font-size:12px}
 #chat{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px 2px}
 .msg{max-width:92%;border-radius:14px;padding:8px 11px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
@@ -218,6 +218,7 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <div class="phead"><h2 class="pt">Scene</h2><button class="fold" data-fold="R" title="Fold away" aria-label="Fold away">›</button></div>
     <div id="sceneScroll">
     <div class="sec" data-sec="objects"><h3 class="sh">Objects</h3><div class="sb"><div id="parts"></div></div></div>
+    <div class="sec" data-sec="feats"><h3 class="sh">Feature points<span class="sx" id="featSum"></span></h3><div class="sb"><div id="feats"></div></div></div>
     <div class="sec" data-sec="marks"><h3 class="sh">Marks<span class="sx" id="markSum"></span></h3><div class="sb"><div id="marks"></div></div></div>
     <div class="sec" data-sec="layers"><h3 class="sh">Layers</h3><div class="sb"><div id="layerList"></div></div></div>
     <div class="sec" data-sec="fit"><h3 class="sh">Fit check: model vs each layer<span class="sx" id="fitSum"></span></h3><div class="sb"><div class="tbl" id="fit"></div></div></div>
@@ -290,7 +291,7 @@ function toast(msg,ms=2600){const t=$('toast');t.textContent=msg;t.hidden=false;
 let S=blank(), mode='draw', projId=null;
 let edTool={obj:'',layer:''},selMark=null,showDone=false,flat=false;
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
-function blank(){return{name:'Untitled sketch',planes:[],strokes:[],parts:[],meshes:{},images:{},instruction:'',feedback:null,chat:[],refCode:'',active:null,seq:1,markSeq:1,modelXf:{}};}
+function blank(){return{name:'Untitled sketch',planes:[],strokes:[],parts:[],meshes:{},images:{},instruction:'',feedback:null,chat:[],refCode:'',active:null,seq:1,markSeq:1,modelXf:{},features:[]};}
 const uid=p=>p+(S.seq++);
 const plane=id=>S.planes.find(p=>p.id===id);
 function F(p){const O=V3(p.o),U=V3(p.u).normalize(),V=V3(p.v).normalize(),N=new THREE.Vector3().crossVectors(U,V).normalize();return{O,U,V,N,m:new THREE.Matrix4().makeBasis(U,V,N).setPosition(O)};}
@@ -299,7 +300,7 @@ function toL(f,P){const d=P.clone().sub(f.O);return[d.dot(f.U),d.dot(f.V),d.dot(
 
 /* undo history (meshes and images are add-only, kept out of snapshots) */
 let hist=[],fut=[];
-const KEYS=['planes','strokes','parts','feedback','active','seq','markSeq','modelXf'];
+const KEYS=['planes','strokes','parts','feedback','active','seq','markSeq','modelXf','features'];
 const snap=()=>JSON.stringify(Object.fromEntries(KEYS.map(k=>[k,S[k]])));
 function restore(js){Object.assign(S,JSON.parse(js));}
 function commit(fn){hist.push(snap());if(hist.length>80)hist.shift();fut=[];fn();changed();}
@@ -333,12 +334,70 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',readTheme
 function clear(g){for(const c of [...g.children]){g.remove(c);c.traverse(o=>{o.geometry?.dispose();if(o.material&&!o.material.shared)o.material.dispose?.();});}}
 const texCache={};
 function tex(id){if(!texCache[id]&&S.images[id]){texCache[id]=new THREE.TextureLoader().load(S.images[id],()=>{});texCache[id].colorSpace=THREE.SRGBColorSpace;}return texCache[id];}
-let solo=null;
+let solo=null;const soloHas=id=>!solo||(solo instanceof Set?solo.has(id):solo===id);
 
 /* a layer's picture: centre [u,v] in the layer, width in mm, turn in degrees, optional mirror; default fills the layer */
 function imgGet(p){const ar=p.imgAspect||1,s=p.size,c=p.c||[0,0],g=p.img||{};return{c:Array.isArray(g.c)?g.c:c,w:+g.w>0?+g.w:(ar>=1?s:s*ar),rot:+g.rot||0,flip:!!g.flip,ar};}
 function imgSet(p,o){const n=x=>Number.isFinite(+x);const g={...imgGet(p)};if(Array.isArray(o.c)&&o.c.length===2&&o.c.every(n))g.c=o.c.map(v=>r1(+v));if(n(o.w)&&+o.w>0)g.w=r1(Math.min(20000,Math.max(1,+o.w)));if(n(o.rot))g.rot=r1(((+o.rot%360)+360)%360);if(o.flip!=null)g.flip=!!o.flip;
   p.img={c:g.c,w:g.w,...(g.rot?{rot:g.rot}:{}),...(g.flip?{flip:true}:{})};}
+/* ---------- view axes, picture measurement, tracing, feature points ---------- */
+const AXN=['X','Y','Z'];
+function axisOf(v){const a=[v.x,v.y,v.z],m=a.map(Math.abs),i=m.indexOf(Math.max(...m));return m[i]>.97?{i,s:Math.sign(a[i]),n:(a[i]<0?'-':'+')+AXN[i]}:null;}
+function axisMap(p){const f=F(p),u=axisOf(f.U),v=axisOf(f.V);return u&&v?`right is ${u.n}, up is ${v.n}`:'tilted: right and up follow U and V';}
+/* picture coordinates: n=[nx,ny], 0..1 from the picture's top-left corner */
+function picUV(p,nx,ny){const g=imgGet(p);let x=(nx-.5)*g.w,y=(.5-ny)*g.w/g.ar;if(g.flip)x=-x;const a=g.rot*Math.PI/180,co=Math.cos(a),si=Math.sin(a);return[g.c[0]+x*co-y*si,g.c[1]+x*si+y*co];}
+function uvPic(p,u,v){const g=imgGet(p),a=-g.rot*Math.PI/180,co=Math.cos(a),si=Math.sin(a),du=u-g.c[0],dv=v-g.c[1];let x=(du*co-dv*si)/g.w,y=(du*si+dv*co)/g.w;if(g.flip)x=-x;return[x+.5,.5-y*g.ar];}
+function picQ(p,n){const g=imgGet(p);let x=n[0]-.5,y=(.5-n[1])/g.ar;if(g.flip)x=-x;const a=g.rot*Math.PI/180,co=Math.cos(a),si=Math.sin(a);return[x*co-y*si,x*si+y*co];}
+function projUV(p,xyz){const f=F(p),d=V3(xyz).sub(f.O);return[d.dot(f.U),d.dot(f.V)];}
+/* what stands out from a picture's background: a mask, its extent and its biggest shape */
+function maskFromRGBA(d,W,H){const N=W*H,m=new Uint8Array(N);let tr=0;for(let i=0;i<N;i++)if(d[i*4+3]<200)tr++;
+  if(tr>N*.02){for(let i=0;i<N;i++)m[i]=d[i*4+3]>=128?1:0;}
+  else{const bi=[];for(let x=0;x<W;x++)bi.push(x,(H-1)*W+x);for(let y=1;y<H-1;y++)bi.push(y*W,y*W+W-1);
+    const med=[0,1,2].map(k=>{const a=bi.map(i=>d[i*4+k]).sort((p,q)=>p-q);return a[a.length>>1];});
+    const dist=i=>Math.abs(d[i*4]-med[0])+Math.abs(d[i*4+1]-med[1])+Math.abs(d[i*4+2]-med[2]);
+    const dv=bi.map(dist).sort((p,q)=>p-q),thr=Math.max(60,dv[Math.floor(dv.length*.9)]*1.5+24);
+    for(let i=0;i<N;i++)m[i]=dist(i)>thr?1:0;}
+  const lab=new Int32Array(N),sizes=[0];let best=0;const st=[];
+  for(let i=0;i<N;i++){if(!m[i]||lab[i])continue;const id=sizes.length;let n=0;lab[i]=id;st.push(i);
+    while(st.length){const j=st.pop();n++;const x=j%W,y=(j/W)|0;for(const k of [x>0?j-1:-1,x<W-1?j+1:-1,y>0?j-W:-1,y<H-1?j+W:-1])if(k>=0&&m[k]&&!lab[k]){lab[k]=id;st.push(k);}}
+    sizes.push(n);if(n>sizes[best]||!best)best=id;}
+  const minN=Math.max(12,N*.002),keep=new Uint8Array(N),main=new Uint8Array(N);let x0=W,y0=H,x1=-1,y1=-1,cnt=0;
+  for(let i=0;i<N;i++){const l=lab[i];if(!l||sizes[l]<minN)continue;keep[i]=1;cnt++;if(l===best)main[i]=1;const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  if(!cnt||cnt>N*.97)return{W,H,bbox:null,main:null,frac:cnt/N};
+  return{W,H,frac:cnt/N,bbox:[x0/W,y0/H,(x1+1)/W,(y1+1)/H],main};}
+/* outer edge of a mask's shape (Moore neighbour tracing), simplified, in pixel units */
+function traceMask(m,W,H){let s=-1;for(let i=0;i<W*H;i++)if(m[i]){s=i;break;}if(s<0)return[];
+  const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&m[y*W+x]===1,D=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+  const sx=s%W,sy=(s/W)|0;let x=sx,y=sy,bd=4;const out=[[x,y]];
+  for(let it=0;it<W*H*3;it++){let moved=false;
+    for(let k=1;k<=8;k++){const d=(bd+k)%8,nx=x+D[d][0],ny=y+D[d][1];if(!at(nx,ny))continue;
+      const pd=(bd+k-1)%8,px=x+D[pd][0]-nx,py=y+D[pd][1]-ny;bd=D.findIndex(q=>q[0]===px&&q[1]===py);if(bd<0)bd=4;x=nx;y=ny;moved=true;break;}
+    if(!moved)break;if(x===sx&&y===sy)break;out.push([x,y]);}
+  let pts=out.map(q=>[q[0]+.5,q[1]+.5]),eps=.8;if(pts.length<3)return pts;let r=rdp(pts,eps);while(r.length>400&&eps<20){eps*=1.5;r=rdp(pts,eps);}return r;}
+const imgInfo={};
+async function picMask(id){if(id in imgInfo)return imgInfo[id];const src=S.images[id];if(!src)return null;
+  try{const im=await Promise.race([new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src;}),new Promise((_,j)=>setTimeout(()=>j('slow'),2500))]);
+    const w0=im.naturalWidth||im.width,h0=im.naturalHeight||im.height;if(!w0||!h0)return null;const k=Math.min(1,384/Math.max(w0,h0)),W=Math.max(2,Math.round(w0*k)),H=Math.max(2,Math.round(h0*k));
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H)?.data;
+    if(!d||d.length<W*H*4)return null;return imgInfo[id]=maskFromRGBA(d,W,H);}catch(e){return null;}}
+async function prepPics(){await Promise.all(S.planes.filter(p=>p.visible&&p.image&&S.images[p.image]).map(p=>picMask(p.image)));}
+function picContent(p){const i=p.image&&imgInfo[p.image];if(!i?.bbox)return null;const b=i.bbox;return bb([[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]].map(q=>picUV(p,q[0],q[1])));}
+function sketchBox(p){const pts=S.strokes.filter(s=>s.kind==='draw'&&s.plane===p.id).flatMap(s=>s.pts);return pts.length?bb(pts):null;}
+const spanTxt=b=>`u ${r1(b[0])}..${r1(b[2])}, v ${r1(b[1])}..${r1(b[3])}`;
+function traceLayer(p){const i=p?.image&&imgInfo[p.image];if(!i?.main)return null;const px=traceMask(i.main,i.W,i.H);if(px.length<3)return null;
+  const s={id:uid('s'),kind:'draw',plane:p.id,w:1.2,closed:true,src:'trace',pts:px.map(q=>{const t=picUV(p,q[0]/i.W,q[1]/i.H);return[r2(t[0]),r2(t[1]),.5];})};S.strokes.push(s);return s;}
+/* labels the user put on the same spot in two views pin that spot exactly */
+function anchors(){const g={};for(const s of S.strokes){if(s.kind!=='note'||!s.keep||!s.text||!s.wpts?.length)continue;const k=s.text.trim().toLowerCase();if(!k)continue;
+    const c=s.wpts.map(V3).reduce((a,v)=>a.add(v),new THREE.Vector3()).divideScalar(s.wpts.length),p=s.layer&&plane(s.layer);
+    const ax=p?[F(p).U,F(p).V].map(axisOf).filter(Boolean).map(a=>a.i):[0,1,2];const a=g[k]||(g[k]={name:s.text.trim(),sum:[0,0,0],cnt:[0,0,0],n:0});a.n++;for(const i of ax){a.sum[i]+=[c.x,c.y,c.z][i];a.cnt[i]++;}}
+  return Object.values(g).map(a=>({name:a.name,n:a.n,at:a.cnt.map((c,i)=>c?r1(a.sum[i]/c):null)}));}
+function featAt(f,an=anchors()){const a=an.find(x=>x.name.toLowerCase()===String(f.name).trim().toLowerCase()),at=[...f.at];if(a)a.at.forEach((v,i)=>{if(v!=null)at[i]=v;});return at;}
+/* fit a picture's centre and width so its feature points land on their world positions */
+function fitPic(p){const an=anchors(),fs=(S.features||[]).filter(f=>Array.isArray(f.pic?.[p.id])&&Array.isArray(f.at));if(!p?.image||!fs.length)return 0;const g=imgGet(p);
+  const P=fs.map(f=>({q:picQ(p,f.pic[p.id]),t:projUV(p,featAt(f,an))})),n=P.length,mq=[0,0],mt=[0,0];for(const a of P){mq[0]+=a.q[0]/n;mq[1]+=a.q[1]/n;mt[0]+=a.t[0]/n;mt[1]+=a.t[1]/n;}
+  let w=g.w;if(n>=2){let num=0,den=0;for(const a of P){const dq=[a.q[0]-mq[0],a.q[1]-mq[1]],dt=[a.t[0]-mt[0],a.t[1]-mt[1]];num+=dq[0]*dt[0]+dq[1]*dt[1];den+=dq[0]*dq[0]+dq[1]*dq[1];}if(den>1e-9&&num>0)w=num/den;}
+  imgSet(p,{c:[mt[0]-w*mq[0],mt[1]-w*mq[1]],w});return n;}
+function featList(){const an=anchors();return(S.features||[]).map(f=>({name:f.name,at:featAt(f,an),f}));}
 function drawPlane(p){
   const f=F(p),on=p.id===S.active,s=p.size,c=p.c||[0,0];
   const local=new THREE.Matrix4().copy(f.m).multiply(new THREE.Matrix4().makeTranslation(c[0],c[1],0));
@@ -381,8 +440,8 @@ function strokeObj(s,live){
 }
 function rebuildScene(){
   clear(gPlanes);clear(gStrokes);
-  for(const p of S.planes){if(!p.visible||(solo&&p.id!==solo))continue;drawPlane(p);}
-  for(const s of S.strokes){if(s.kind==='draw'){const p=plane(s.plane);if(!p||!p.visible||(solo&&s.plane!==solo))continue;}else if(solo||!markOn(s))continue;const o=strokeObj(s);if(o){o.userData.sid=s.id;gStrokes.add(o);}}
+  for(const p of S.planes){if(!p.visible||!soloHas(p.id))continue;drawPlane(p);}
+  for(const s of S.strokes){if(s.kind==='draw'){const p=plane(s.plane);if(!p||!p.visible||!soloHas(s.plane))continue;}else if(solo||!markOn(s))continue;const o=strokeObj(s);if(o){o.userData.sid=s.id;gStrokes.add(o);}}
   shapeHi();
 }
 function shapeHi(){const on=S.active===MODEL&&!solo;for(const o of gModel.children)if(o.isMesh&&o.material?.emissive)o.material.emissive.set(on?TC.ink:0x000000).multiplyScalar(on?.12:1);
@@ -535,6 +594,12 @@ function fitCheck(){
     out.push(row);}
   return out;}
 let lastFit=[];
+function renderFeats(){const el=$('feats');if(!el)return;const fl=featList(),an=anchors();$('featSum').textContent=fl.length?String(fl.length):'';
+  el.innerHTML=fl.length?`<div class="acts"><button data-falign>Align pictures</button><button data-fclr>Clear all</button></div>`+fl.map((x,i)=>`<div class="mk"><span class="grow">${esc(x.name)}${an.some(a=>a.name.toLowerCase()===x.name.toLowerCase())?' (pinned by your label)':''}<br><span class="note">${x.at.map((v,j)=>AXN[j]+' '+r1(v)).join(', ')}${x.f.pic?' · in '+Object.keys(x.f.pic).length+' picture'+(Object.keys(x.f.pic).length>1?'s':''):''}</span></span>${delBtn(`data-fdel="${i}"`,x.name)}</div>`).join('')
+    :'<p class="note">Claude adds feature points (wheel centres, ends, ground) when it lines views up. Label the same spot on two layers with the same name to pin it exactly.</p>';}
+$('feats').addEventListener('click',e=>{const d=e.target.closest('[data-fdel]')?.dataset.fdel;if(d!=null){commit(()=>S.features.splice(+d,1));return;}
+  if(e.target.closest('[data-fclr]')){if(confirm('Clear all feature points?'))commit(()=>S.features=[]);return;}
+  if(e.target.closest('[data-falign]')){const ps=S.planes.filter(p=>p.image&&(S.features||[]).some(f=>f.pic?.[p.id]));if(!ps.length){toast('No feature points sit on a picture yet',3000);return;}commit(()=>ps.forEach(fitPic));toast('Lined up '+ps.map(p=>p.name).join(', '));}});
 function renderFit(){lastFit=fitCheck();const el=$('fit');const off=lastFit.filter(r=>r.miss||Math.max(Math.abs(r.mw-r.sw),Math.abs(r.mh-r.sh))>3||(r.mean!=null&&r.mean>3)).length;$('fitSum').textContent=!lastFit.length?'':off?off+' off':'all close';$('fitSum').style.color=off?'var(--red)':'';
   if(!lastFit.length){el.innerHTML='<p class="note">Appears once there is a model and a layer with drawing on it.</p>';return;}
   const c=(d)=>Math.abs(d)>3?'bad':'good';
@@ -722,7 +787,8 @@ function renderLayers(){
       <div class="xg"><label>U</label><button data-img="u,-10">−10</button><button data-img="u,-1">−1</button><input id="liu" type="number" value="${r1(ig.c[0])}" step="1" aria-label="Picture centre across"><button data-img="u,1">+1</button><button data-img="u,10">+10</button></div>
       <div class="xg"><label>V</label><button data-img="v,-10">−10</button><button data-img="v,-1">−1</button><input id="liv" type="number" value="${r1(ig.c[1])}" step="1" aria-label="Picture centre up"><button data-img="v,1">+1</button><button data-img="v,10">+10</button></div>
       <div class="row"><label for="liw">Width</label><input id="liw" type="number" value="${r1(ig.w)}" step="1" style="width:80px"><label>mm</label><button data-img="r,-5">−5°</button><button data-img="r,5">+5°</button><span class="note">${r1(ig.rot)}°</span></div>
-      <div class="row"><button data-img="f,0">Mirror</button><button data-img="fit,0">Fit layer</button><button id="lnoimg">Remove</button></div>`;})():'';
+      <div class="row"><button data-img="f,0">Mirror</button><button data-img="fit,0">Fit layer</button><button id="lnoimg">Remove</button></div>
+      <div class="row"><button id="ltrace" title="Turn the outline of what stands out from the background into a drawn stroke">Trace outline</button><button data-img="align,0" title="Fit the picture to the feature points">Align to features</button></div>`;})():'';
   el.innerHTML=`<div class="row"><input id="lname" type="text" value="${esc(p.name)}" style="flex:1" aria-label="Layer name"><span class="note">${esc(RL[p.role]||p.role||'')}</span></div>`
   +chips('layer',tools)+(panel?`<div class="tpanel">${panel}</div>`:'')
   +`<div class="acts"><button id="lclear">Clear drawing</button><button id="ldel" class="red">Delete layer</button></div>`;
@@ -740,6 +806,8 @@ $('app').addEventListener('click',e=>{const t=e.target;const et=t.closest('[data
   else if(t.id==='ldel')delLayer(S.active);
   else if(t.id==='lclear'){const id=S.active;commit(()=>S.strokes=S.strokes.filter(s=>!(s.kind==='draw'&&s.plane===id)));}
   else if(t.id==='lnoimg'){const p=plane(S.active);commit(()=>{delete p.image;delete p.img;});}
+  else if(t.id==='ltrace'){const p=plane(S.active);if(!p?.image)return;picMask(p.image).then(i=>{if(!i?.main){toast("Couldn't find a shape that stands out from the picture's background",3500);return;}commit(()=>traceLayer(p));toast('Traced the outline into a drawing');});}
+  else if(t.dataset.img==='align,0'){const p=plane(S.active);if(!p?.image)return;if(!(S.features||[]).some(f=>f.pic?.[p.id])){toast('No feature points are placed on this picture yet. Ask Claude to line the views up.',3500);return;}commit(()=>fitPic(p));}
   else if(t.dataset.img){const p=plane(S.active);if(!p?.image)return;const[k,d]=t.dataset.img.split(','),ig=imgGet(p);
     commit(()=>{if(k==='fit')delete p.img;else imgSet(p,k==='u'?{c:[ig.c[0]+ +d,ig.c[1]]}:k==='v'?{c:[ig.c[0],ig.c[1]+ +d]}:k==='r'?{rot:ig.rot+ +d}:{flip:!ig.flip});});}
 });
@@ -832,7 +900,7 @@ $('rowMenu').addEventListener('click',e=>{const b=e.target.closest('[data-mi]');
 document.addEventListener('pointerdown',e=>{if(!$('rowMenu').hidden&&!e.target.closest('#rowMenu,.more'))closeMenu();},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('rowMenu').hidden)closeMenu();});
 $('sceneScroll').addEventListener('scroll',()=>{if(!$('rowMenu').hidden)closeMenu();});
-$('overlay').addEventListener('pointerdown',e=>{const p=e.target.closest('.pin');if(!p)return;e.preventDefault();e.stopPropagation();pickMark(p.dataset.mark,true);});
+$('overlay').addEventListener('pointerdown',e=>{const p=e.target.closest('.pin[data-mark]');if(!p)return;e.preventDefault();e.stopPropagation();pickMark(p.dataset.mark,true);});
 
 /* ---------- overlay labels ---------- */
 const ov=$('overlay'),pool={};
@@ -841,6 +909,7 @@ function label(key,cls,text,P){let d=pool[key];if(!d){d=pool[key]=document.creat
 function overlay(){for(const k in pool)pool[k]._seen=0;
   for(const p of S.planes){if(!p.visible)continue;const f=F(p),h=p.size/2,c=p.c||[0,0];label('p'+p.id,'plab'+(p.id===S.active?' on':''),p.name,toW(f,c[0]-h,c[1]+h)).dataset.pid=p.id;}
   for(const s of S.strokes)if(s.kind==='note'&&markOn(s))label('n'+s.id,'pin'+(s.keep?' lab':'')+(s.done?' done':'')+(s.id===selMark?' on':''),s.keep&&s.text?s.text:'#'+s.mark,V3(s.wpts[0])).dataset.mark=s.id;
+  if(!S.marksHidden)featList().forEach((x,i)=>label('f'+i,'pin feat',x.name,V3(x.at)));
   for(const k in pool)if(!pool[k]._seen){pool[k].remove();delete pool[k];}}
 function hint(){const p=plane(S.active);const m={draw:'Draw',note:'Annotate',erase:'Erase',move:'Move'}[mode];
   if(edgeArm){$('hint').innerHTML='<b>New layer</b> · draw a line across the screen with the pen; the sheet runs along it, straight away from you · tap Draw its edge again to cancel';return;}
@@ -883,12 +952,63 @@ function shotCanvas(maxW=1280,caption=''){renderer.render(scene,camera);const sr
   if(caption){x.fillStyle='rgba(255,255,255,.85)';x.fillRect(0,0,c.width,30*sx);x.fillStyle='#111';x.font=`600 ${15*sx}px sans-serif`;x.textBaseline='middle';x.fillText(caption,10*sx,15*sx);}
   return c;}
 const toBlob=(c,t='image/jpeg')=>new Promise(r=>c.toBlob(r,t,.88));
-async function layerShots(max,type){const out=[];const keep={p:camera.position.clone(),t:controls.target.clone(),a:S.active};
-  const ls=S.planes.filter(p=>p.visible&&(S.strokes.some(s=>s.kind==='draw'&&s.plane===p.id)||(p.image&&S.images[p.image]))).slice(0,max);
-  try{for(const p of ls){S.active=p.id;faceLayer();camera.position.copy(tween.p1);controls.target.copy(tween.t1);tween=null;camera.lookAt(controls.target);camera.updateMatrixWorld();solo=p.id;rebuildScene();
-    out.push({p,c:shotCanvas(1024,`Layer ${p.id} "${p.name}" (${p.role}) seen straight on: U → right, V ↑ up`)});}}
-  finally{solo=null;S.active=keep.a;tween=null;camera.position.copy(keep.p);controls.target.copy(keep.t);camera.lookAt(keep.t);rebuildScene();}
-  return Promise.all(out.map(async o=>({p:o.p,blob:await toBlob(o.c,type)})));}
+/* flat (orthographic) render looking along -n at tgt, framing hw x hh mm; only the layers in soloIds */
+function orthoShot(tgt,n,up,hw,hh,soloIds,maxPx=1024){const keepSolo=solo,hid=[grid,gSel,gLive].map(o=>[o,o.visible]);solo=soloIds;rebuildScene();for(const[o]of hid)o.visible=false;
+  try{const el=renderer.domElement,bw=el.width||1,bh=el.height||1,a=bw/bh;let fw=hw,fh=hh;if(hw/hh>a)fh=hw/a;else fw=hh*a;
+    const D=30000,oc=new THREE.OrthographicCamera(-fw,fw,fh,-fh,1,2*D);oc.up.copy(up);oc.position.copy(tgt).addScaledVector(n,D);oc.lookAt(tgt);oc.updateMatrixWorld();oc.updateProjectionMatrix();
+    renderer.render(scene,oc);const sw=bw*hw/fw,sh=bh*hh/fh,W=Math.round(hw>=hh?maxPx:maxPx*hw/hh),H=Math.round(hh>=hw?maxPx:maxPx*hh/hw),c=document.createElement('canvas');c.width=W;c.height=H;
+    c.getContext('2d').drawImage(el,(bw-sw)/2,(bh-sh)/2,sw,sh,0,0,W,H);return c;}
+  finally{for(const[o,v]of hid)o.visible=v;solo=keepSolo;rebuildScene();}}
+function gridStep(span){for(const s of [1,2,5,10,20,50,100,200,500,1000])if(span/s<=50)return s;return 2000;}
+/* mm grid over a cell; box=[h0,v0,h1,v1]; px/py map mm to canvas; names label the axes */
+function drawGrid(x,box,px,py,names,rect){const st=gridStep(Math.max(box[2]-box[0],box[3]-box[1])),maj=st*5;x.save();x.beginPath();x.rect(...rect);x.clip();
+  for(const[i,lo,hi]of[[0,box[0],box[2]],[1,box[1],box[3]]])for(let t=Math.ceil(lo/st)*st;t<=hi+1e-6;t+=st){const M=Math.abs(t/maj-Math.round(t/maj))<1e-6;x.strokeStyle=M?'rgba(0,0,0,.42)':'rgba(0,0,0,.13)';x.lineWidth=M?1.2:1;x.beginPath();
+    if(i===0){x.moveTo(px(t),rect[1]);x.lineTo(px(t),rect[1]+rect[3]);}else{x.moveTo(rect[0],py(t));x.lineTo(rect[0]+rect[2],py(t));}x.stroke();}
+  x.restore();x.fillStyle='#222';x.font='11px sans-serif';
+  for(let t=Math.ceil(box[0]/maj)*maj;t<=box[2]+1e-6;t+=maj){x.textAlign='center';x.textBaseline='top';x.fillText(`${names[0]} ${Math.round(t)}`,px(t),rect[1]+rect[3]+3);}
+  for(let t=Math.ceil(box[1]/maj)*maj;t<=box[3]+1e-6;t+=maj){x.textAlign='right';x.textBaseline='middle';x.fillText(`${names[1]} ${Math.round(t)}`,rect[0]-3,py(t));}
+  return st;}
+function dot(x,X,Y,col,r,fill){x.beginPath();x.arc(X,Y,r,0,7);if(fill){x.fillStyle=col;x.fill();}else{x.strokeStyle=col;x.lineWidth=2.5;x.stroke();}}
+/* one layer, flat and cropped to its square, optionally with a mm grid, feature targets and where they sit in the picture */
+function layerCanvas(p,gridded){const f=F(p),c=p.c||[0,0],h=p.size/2,src=orthoShot(toW(f,c[0],c[1]),f.N,f.V,h,h,p.id,1024);if(!gridded)return src;
+  const L=58,T=40,R=14,B=24,W=src.width,H=src.height,box=[c[0]-h,c[1]-h,c[0]+h,c[1]+h],cv2=document.createElement('canvas');cv2.width=W+L+R;cv2.height=H+T+B;const x=cv2.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,cv2.width,cv2.height);x.drawImage(src,L,T);const px=u=>L+(u-box[0])/(box[2]-box[0])*W,py=v=>T+(box[3]-v)/(box[3]-box[1])*H;
+  const st=drawGrid(x,box,px,py,['u','v'],[L,T,W,H]);
+  for(const ft of featList()){const t=projUV(p,ft.at),n=ft.f.pic?.[p.id];if(n&&p.image){const q=picUV(p,n[0],n[1]);x.strokeStyle='#c8371e';x.lineWidth=1.5;x.beginPath();x.moveTo(px(q[0]),py(q[1]));x.lineTo(px(t[0]),py(t[1]));x.stroke();dot(x,px(q[0]),py(q[1]),'#c8371e',4,true);}
+    dot(x,px(t[0]),py(t[1]),'#1d7a46',7);x.fillStyle='#1d7a46';x.font='600 12px sans-serif';x.textAlign='left';x.textBaseline='bottom';x.fillText(ft.name,px(t[0])+8,py(t[1])-4);}
+  x.fillStyle='#111';x.font='600 14px sans-serif';x.textAlign='left';x.textBaseline='middle';x.fillText(`Layer ${p.id} "${p.name}" (${p.role}), flat: ${axisMap(p)}. u ${r1(box[0])}..${r1(box[2])}, v ${r1(box[1])}..${r1(box[3])} mm, grid ${st} mm`,8,T/2);
+  return cv2;}
+async function layerShots(max,type,gridded){const ls=S.planes.filter(p=>p.visible&&(S.strokes.some(s=>s.kind==='draw'&&s.plane===p.id)||(p.image&&S.images[p.image]))).slice(0,max);
+  const out=ls.map(p=>({p,c:layerCanvas(p,gridded)}));return Promise.all(out.map(async o=>({p:o.p,blob:await toBlob(o.c,type)})));}
+/* the three standard views on one sheet in world mm: Top above Front (shared X), Side right of Front (shared Z) */
+function sheetCanvas(){const views=[{k:'front',ax:1,n:[0,-1,0],up:[0,0,1],h:0,v:2},{k:'top',ax:2,n:[0,0,1],up:[0,1,0],h:0,v:1},{k:'side',ax:0,n:[1,0,0],up:[0,0,1],h:1,v:2}],has={},box=new THREE.Box3();
+  for(const p of S.planes){if(!p.visible||!(S.strokes.some(s=>s.kind==='draw'&&s.plane===p.id)||(p.image&&S.images[p.image])))continue;const a=axisOf(F(p).N);if(!a)continue;
+    (has[views.find(v=>v.ax===a.i).k]??=[]).push(p.id);const f=F(p),c=p.c||[0,0],h=p.size/2;for(const[du,dv]of[[-h,-h],[h,h],[h,-h],[-h,h]])box.expandByPoint(toW(f,c[0]+du,c[1]+dv));}
+  if(Object.keys(has).length<2)return null;scene.updateMatrixWorld(true);for(const o of gModel.children)if(o.visible)box.expandByObject(o);
+  const lo=box.min.toArray(),hi=box.max.toArray(),sp=lo.map((l,i)=>Math.max(1,hi[i]-l)),k=Math.min(1150/(sp[0]+sp[1]),950/(sp[1]+sp[2])),G=34,ML=62,MT=44,MB=30,MR=16;
+  const cell={top:[ML,MT,sp[0]*k,sp[1]*k]};cell.front=[ML,MT+sp[1]*k+G,sp[0]*k,sp[2]*k];cell.side=[ML+sp[0]*k+G+ML-16,cell.front[1],sp[1]*k,sp[2]*k];
+  const cv2=document.createElement('canvas');cv2.width=Math.round(cell.side[0]+cell.side[2]+MR);cv2.height=Math.round(cell.front[1]+cell.front[3]+MB);const x=cv2.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv2.width,cv2.height);
+  const ctr=lo.map((l,i)=>(l+hi[i])/2),map={};
+  for(const v of views){const r=cell[v.k];const pxf=t=>r[0]+(t-lo[v.h])*k,pyf=t=>r[1]+(hi[v.v]-t)*k;map[v.k]={px:pxf,py:pyf,v};
+    if(has[v.k]){const img=orthoShot(V3(ctr),V3(v.n),V3(v.up),sp[v.h]/2,sp[v.v]/2,new Set(has[v.k]),Math.round(Math.max(r[2],r[3])));x.drawImage(img,r[0],r[1],r[2],r[3]);}
+    else{x.fillStyle='#888';x.font='13px sans-serif';x.textAlign='center';x.fillText(`no ${v.k} layer`,r[0]+r[2]/2,r[1]+r[3]/2);}
+    x.strokeStyle='#999';x.strokeRect(...r);drawGrid(x,[lo[v.h],lo[v.v],hi[v.h],hi[v.v]],pxf,pyf,[AXN[v.h].toLowerCase(),AXN[v.v].toLowerCase()],r);
+    x.fillStyle='#111';x.font='600 13px sans-serif';x.textAlign='left';x.textBaseline='bottom';x.fillText(v.k[0].toUpperCase()+v.k.slice(1),r[0]+4,r[1]-3);}
+  const cols=['#1d7a46','#7a3fb0','#b05a00','#0f6e8c','#a3245a','#4a6b00'];
+  featList().forEach((ft,i)=>{const col=cols[i%cols.length],[X,Y,Z]=ft.at;x.strokeStyle=col;x.lineWidth=1.2;x.setLineDash([6,4]);x.beginPath();
+    const F_=map.front,T_=map.top,S_=map.side;x.moveTo(F_.px(X),cell.top[1]);x.lineTo(F_.px(X),cell.front[1]+cell.front[3]);x.moveTo(cell.front[0],F_.py(Z));x.lineTo(cell.side[0]+cell.side[2],F_.py(Z));x.stroke();x.setLineDash([]);
+    dot(x,F_.px(X),F_.py(Z),col,5,true);dot(x,T_.px(X),T_.py(Y),col,5,true);dot(x,S_.px(Y),S_.py(Z),col,5,true);x.fillStyle=col;x.font='600 11px sans-serif';x.textAlign='left';x.textBaseline='bottom';x.fillText(ft.name,F_.px(X)+6,F_.py(Z)-4);});
+  x.fillStyle='#111';x.font='600 14px sans-serif';x.textAlign='left';x.textBaseline='middle';x.fillText('3-view sheet, flat, world mm: Top above Front share X; Side right of Front shares Z (its right is +Y). Dashed lines run through feature points.',8,16);
+  return cv2;}
+/* everything Claude gets to see: the 3D view, the sheet and the gridded layers, within the image budget */
+async function claudeViews(maxImg,type){await prepPics();if(!maxImg)return{imgs:[],labels:[],ids:[],sheet:false,has3d:false,desk:[]};
+  const marks=S.strokes.some(s=>s.kind==='note'&&!s.done&&!s.hidden&&!S.marksHidden),sh=maxImg>=2?sheetCanvas():null,cand=S.planes.filter(p=>p.visible&&(S.strokes.some(s=>s.kind==='draw'&&s.plane===p.id)||(p.image&&S.images[p.image]))).slice(0,3);
+  let has3d=true,nL=Math.min(cand.length,Math.max(0,maxImg-1-(sh?1:0)));if(nL<cand.length&&!marks&&maxImg-(sh?1:0)>nL){has3d=false;nL=Math.min(cand.length,maxImg-(sh?1:0));}
+  const imgs=[],labels=[],desk=[];if(has3d){const b=await toBlob(shotCanvas(1280),type);imgs.push(b);labels.push('the current 3D view, marks drawn as red numbered circles');desk.push({blob:b,label:'the current 3D view'});}
+  if(sh){imgs.push(await toBlob(sh,type));labels.push('3-view sheet in world mm');}
+  const ls=await layerShots(nL,type,true);for(const l of ls){imgs.push(l.blob);labels.push(`layer ${l.p.id} flat with a mm grid`);}
+  if(nL)for(const l of await layerShots(nL,type,false))desk.push({blob:l.blob,label:`layer ${l.p.id} seen straight on, cropped to the layer`});
+  return{imgs,labels,ids:ls.map(l=>l.p.id),sheet:!!sh,has3d,desk};}
 
 /* ---------- Claude ---------- */
 let sample=null,dict=null,dl=null,ctl=null,listening=false;
@@ -904,12 +1024,14 @@ function claudeAvail(){const st=$('status');
     :'Claude answers only when this page is open on claude.ai or served by the desktop bridge on your PC. Building without Claude, editing parts and export still work.';}
 function strokeData(s){let pts=s.pts.map(q=>[q[0],q[1]]),eps=.3;while(pts.length>60&&eps<20){pts=rdp(s.pts.map(q=>[q[0],q[1]]),eps);eps*=1.6;}const b=bb(s.pts);
   return`${s.id} on ${s.plane}${s.closed?' closed':' open'} bbox u ${r1(b[0])}..${r1(b[2])} v ${r1(b[1])}..${r1(b[3])}: ${JSON.stringify(pts.map(q=>[r1(q[0]),r1(q[1])]))}`;}
-function buildPrompt(nImg,layerIds){
-  const L=S.planes.map(p=>{const f=F(p);return`${p.id} "${p.name}" role=${p.role} O=${JSON.stringify(A3(f.O))} U=${JSON.stringify(A3(f.U))} V=${JSON.stringify(A3(f.V))} N=${JSON.stringify(A3(f.N))} size=${p.size}mm${p.image&&S.images[p.image]?(()=>{const ig=imgGet(p);return` picture: centre [${r1(ig.c[0])},${r1(ig.c[1])}] width ${r1(ig.w)}mm height ${r1(ig.w/ig.ar)}mm turned ${r1(ig.rot)}°${ig.flip?' mirrored':''} opacity ${p.imgOpacity??.6}`;})():''}${p.visible?'':' (hidden)'}`;}).join('\n');
+function buildPrompt(vw={imgs:[],ids:[]}){const nImg=vw.imgs.length,layerIds=vw.ids;
+  const L=S.planes.map(p=>{const f=F(p);return`${p.id} "${p.name}" role=${p.role} O=${JSON.stringify(A3(f.O))} U=${JSON.stringify(A3(f.U))} V=${JSON.stringify(A3(f.V))} N=${JSON.stringify(A3(f.N))} size=${p.size}mm view: ${axisMap(p)}${(b=>b?` sketch spans ${spanTxt(b)}`:'')(sketchBox(p))}${p.image&&S.images[p.image]?(()=>{const ig=imgGet(p),pc=picContent(p);return` picture: centre [${r1(ig.c[0])},${r1(ig.c[1])}] width ${r1(ig.w)}mm height ${r1(ig.w/ig.ar)}mm turned ${r1(ig.rot)}°${ig.flip?' mirrored':''} opacity ${p.imgOpacity??.6}${pc?`; what stands out from its background spans ${spanTxt(pc)}`:''}`;})():''}${p.visible?'':' (hidden)'}`;}).join('\n');
   const st=S.strokes.filter(s=>s.kind==='draw').slice(-60).map(strokeData).join('\n')||'none';
   const mk=s=>{const c=s.wpts.map(V3).reduce((a,v)=>a.add(v),new THREE.Vector3()).divideScalar(s.wpts.length);return`#${s.mark} at ${JSON.stringify(A3(c))}${s.onModel?' on the model surface':s.layer?` on layer ${s.layer}`:''}${s.wpts.length>2?` (a stroke ${r1(s.wpts.map(V3).reduce((a,v,i,arr)=>i?a+v.distanceTo(arr[i-1]):0,0))} mm long around that spot)`:' (a tap)'}${s.text?`: "${String(s.text).slice(0,160)}"`:''}`;};
   const notes=S.strokes.filter(s=>s.kind==='note'&&!s.done),marks=notes.filter(s=>!s.keep).map(mk).join('\n')||'none',labels=notes.filter(s=>s.keep).map(mk).join('\n');
   const surf=S.strokes.filter(s=>s.kind==='surf').slice(-30).map(s=>{const k=Math.max(1,Math.ceil(s.wpts.length/30));return`${s.id}: ${JSON.stringify(s.wpts.filter((_,i)=>i%k===0||i===s.wpts.length-1).map(q=>q.map(r1)))}`;}).join('\n');
+  const an=anchors(),fl=featList(),featTxt=fl.map(x=>`${x.name} at ${JSON.stringify(x.at)}: `+S.planes.filter(p=>p.visible&&axisOf(F(p).N)).map(p=>{const t=projUV(p,x.at),n=x.f.pic?.[p.id];let r=`${p.id} target [${r1(t[0])},${r1(t[1])}]`;if(n&&p.image){const q=picUV(p,n[0],n[1]);r+=`, in picture now [${r1(q[0])},${r1(q[1])}] (off ${r1(Math.hypot(q[0]-t[0],q[1]-t[1]))} mm)`;}return r;}).join('; ')).join('\n'),
+    anTxt=an.map(a=>`"${a.name}" ${a.n>1?`labelled in ${a.n} places`:'labelled once'}: ${a.at.map((v,i)=>v==null?null:AXN[i]+' '+v).filter(Boolean).join(', ')}`).join('\n');
   const meshes=Object.entries(S.meshes).map(([k,m])=>`${k} "${m.name}" bbox ${JSON.stringify(m.bbox)}`).join('\n');
   const fit=lastFit.map(r=>r.miss?`${r.id}: model does not reach this section layer`:`${r.id} (${r.role}): sketch ${r1(r.sw)}x${r1(r.sh)} centre [${r1(r.scx)},${r1(r.scy)}]; model ${r1(r.mw)}x${r1(r.mh)} centre [${r1(r.mcx)},${r1(r.mcy)}]${r.mean!=null?`; avg gap ${r1(r.mean)} max ${r1(r.max)}`:''}`).join('\n');
   return `You are the modelling engine inside "Plane Sketch", a tablet app where the user sketches with a pen on flat layers placed in 3D, marks spots, talks, and asks you to build a printable solid.
@@ -931,8 +1053,8 @@ ${(askText??S.instruction).trim()||'(nothing; build what the sketches show)'}
 
 CURRENT MODEL (parts applied in order)
 ${S.parts.length?JSON.stringify(S.parts):'none yet'}${hasXf(S.modelXf)?'\nWHOLE-MODEL PLACEMENT on top of all parts (same keys, about the centre of everything): '+JSON.stringify(S.modelXf):''}
-${model.errs.length?'\nERRORS BUILDING THE CURRENT PARTS (fix these)\n'+model.errs.join('\n')+'\n':''}${fit?'\nFIT CHECK (model vs each layer sketch)\n'+fit+'\n':''}${meshes?'\nIMPORTED MESHES (use with type "mesh")\n'+meshes+'\n':''}${S.refCode?'\nREFERENCE OPENSCAD the user imported (rebuild its intent with parts)\n'+S.refCode.slice(0,12000)+'\n':''}${S.feedback?'\nYOUR LAST FEEDBACK\n'+JSON.stringify(S.feedback)+'\n':''}
-${nImg?`IMAGES: image 1 is the user's current 3D view; marks are red numbered circles.${nImg>1?` Images 2-${nImg} show layers ${layerIds.join(', ')} straight on, U right and V up, captioned.`:''}`:''}
+${anTxt?'\nANCHORS (the user\'s labels; exact, they win over everything else on the axes given; a feature with the same name uses them)\n'+anTxt+'\n':''}${featTxt?'\nFEATURE POINTS (you set these to line views up; world position, where it lands on each layer, and where it sits in that layer\'s picture now)\n'+featTxt+'\n':''}${model.errs.length?'\nERRORS BUILDING THE CURRENT PARTS (fix these)\n'+model.errs.join('\n')+'\n':''}${fit?'\nFIT CHECK (model vs each layer sketch)\n'+fit+'\n':''}${meshes?'\nIMPORTED MESHES (use with type "mesh")\n'+meshes+'\n':''}${S.refCode?'\nREFERENCE OPENSCAD the user imported (rebuild its intent with parts)\n'+S.refCode.slice(0,12000)+'\n':''}${S.feedback?'\nYOUR LAST FEEDBACK\n'+JSON.stringify(S.feedback)+'\n':''}
+${nImg?(()=>{let i=1;const t=[];if(vw.has3d!==false)t.push(`image ${i++} is the user's current 3D view in perspective (don't measure from it); marks are red numbered circles`);if(vw.sheet)t.push(`image ${i++} is a 3-view sheet in world mm, flat: Top above Front (shared X columns), Side to the right of Front (shared Z rows, its right is +Y); dashed lines run through feature points`);if(layerIds.length)t.push(`images ${i}-${i+layerIds.length-1} show layers ${layerIds.join(', ')} flat, cropped to the layer, with a mm grid labelled in that layer's u (across) and v (up); green rings are feature targets, red dots where each feature sits in the picture now`);return 'IMAGES: '+t.join('; ')+'. Read positions off the grids.';})():''}
 
 PART TYPES. The model is a list of parts; each part is combined with everything before it by its "op": "add" (union), "subtract" or "intersect". The first part is always added.
 - extrude {"type":"extrude","layer":"L2","profile":P,"from":0,"depth":20,"symmetric":false}: sweeps the profile along the layer normal from "from" to from+depth (depth may be negative); symmetric centres it on the layer.
@@ -953,10 +1075,15 @@ HOW TO WORK
 - Be terse. The user sees the model, so don't restate it, describe the sketches back, or repeat earlier status.
 - This is a conversation. If the newest message only asks a question and asks for no change, answer it in feedback.summary (a few sentences at most) and return the current parts unchanged.
 - Printable: closed solids, walls at least 1.2 mm, nothing floating.
-- You can place things, not only build them. To move, scale, turn or mirror a layer's picture, return "layers" (see REPLY). To move, turn or resize the whole model at once, return "model" with move, turn and resize (replaces the whole-model placement; {} clears it). Use the straight-on layer images to line pictures up with the sketches and the model.
+- Views share axes. Each layer says "view: right is …, up is …". Front, Top and Side are orthographic views of one object, so every world axis shows in two of them: X in Front and Top, Z in Front and Side, Y in Top and Side. A feature has one world position, so its X matches in Front and Top, its Z in Front and Side, its Y in Top and Side.
+- Lining up: measure on the grids of the flat layer images and the 3-view sheet, never by eye from the 3D view. First pick the key features (ground contact, wheel or axle centres, pivots, front and back ends, top, corners of big blocks) and settle one world position for each, then build or place. What wins: the user's ANCHORS, then their words and marks, then sketches, then pictures. Sketches are rough guides: if the object looks symmetric (a vehicle left to right), keep it symmetric about its centreline; where views disagree a little, average; where they disagree a lot, pick one and say so.
+- Return those features in "features" every time you line things up, with "seen" giving where each sits in a layer's picture (read off that layer image's grid). To line a picture up, list its layer in "align": the app then fits the picture's centre and width so its features land on their world positions. Check overall size against "what stands out from its background spans". Set "layers" picture values directly only for rotate, mirror, opacity, or when no features are visible.
+- To turn a picture into a drawing, list its layer in "trace": the app traces the outline of what stands out from the background as a closed stroke on that layer (after any placement in this reply). It shows up next round as a stroke you can use as an exact profile.
+- To move, turn or resize the whole model at once, return "model" with move, turn and resize (replaces the whole-model placement; {} clears it).
 
 REPLY with only this JSON:
-{"parts":[...],"layers":[{"id":"L2","picture":{"center":[u,v],"width":120,"rotate":0,"mirror":false,"opacity":0.6}}],"model":{"move":[0,0,0],"turn":[0,0,0],"resize":1},"feedback":{"summary":"one short sentence: what you changed (or the answer, if they only asked something)","marks":[{"n":1,"reply":"a few words on what you did","done":true}],"x":"","y":"","z":"","guessed":[],"question":""}}
+{"parts":[...],"features":[{"name":"front-left wheel centre","at":[x,y,z],"seen":{"L1":[u,v]}}],"align":["L1"],"trace":["L1"],"layers":[{"id":"L2","picture":{"center":[u,v],"width":120,"rotate":0,"mirror":false,"opacity":0.6}}],"model":{"move":[0,0,0],"turn":[0,0,0],"resize":1},"feedback":{"summary":"one short sentence: what you changed (or the answer, if they only asked something)","marks":[{"n":1,"reply":"a few words on what you did","done":true}],"x":"","y":"","z":"","guessed":[],"question":""}}
+- features: optional; when given it replaces the list, so include every feature you want kept. "at" is the settled world position; "seen" is optional, per layer, where the feature sits in that layer's picture now. align and trace: optional lists of layer ids.
 - layers and model: optional; include them only to change placement. In "picture", give only the keys you change; center is in the layer's u,v (mm), width in mm (height follows the picture's shape), rotate in degrees about the layer normal.
 - marks: one entry per mark to fix; "done" false only if you could not handle it. Leave labels out.
 - x, y, z: only when that axis has a real problem or the layers disagree on it; otherwise leave them out.
@@ -968,29 +1095,33 @@ function markText(said){if(!said)return;for(const sen of said.split(/(?<=[.!?\n]
   for(const n of ns){const m=S.strokes.find(s=>s.kind==='note'&&s.mark===n);if(m&&!m.text)m.text=t;}}}
 async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const said=$('instr').value.trim();askText=said;markText(said);
   pushChat({role:'me',text:said||'Build from my sketches.'});$('instr').value='';S.instruction='';fitBox();save();ctl=new AbortController();setBusy(true);$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
-  try{let imgs=[],ids=[],res,assets=null;
+  try{let imgs=[],ids=[],res,assets=null;await prepPics();
     if(sample){const lim=await sample.limits().catch(()=>null);const maxImg=lim?.images?.maxCount||0;
-      if(maxImg){imgs.push(await toBlob(shotCanvas(1280)));const ls=await layerShots(Math.min(3,maxImg-1));imgs.push(...ls.map(x=>x.blob));ids=ls.map(x=>x.p.id);}
-      let prompt=buildPrompt(imgs.length,ids),dtools;deskUsed=[];
-      if(bridge?.via==='mcp'&&lim?.tools?.maxCount){const d=await deskSetup(imgs,ids,lim.tools.maxCount);if(d){prompt+='\n\n'+d.note;dtools=d.tools;}}
+      const vw=await claudeViews(maxImg);imgs=vw.imgs;ids=vw.ids;
+      let prompt=buildPrompt(vw),dtools;deskUsed=[];
+      if(bridge?.via==='mcp'&&lim?.tools?.maxCount){const d=await deskSetup(vw.desk,lim.tools.maxCount);if(d){prompt+='\n\n'+d.note;dtools=d.tools;}}
       $('status').textContent='Claude is thinking…';
       res=await sample.json(prompt,{images:imgs.length?imgs:undefined,tools:dtools,modelTier:$('tier').value,signal:ctl.signal,cache:false,onText:({text})=>{$('status').textContent=`Claude is writing the model… (${text.length} characters)`;}});
       if(bridge?.via==='mcp'&&res&&Array.isArray(res.parts)){$('status').textContent='Fetching results from your PC…';assets=await pullAssets(res);}}
-    else{imgs.push(await toBlob(shotCanvas(1280)));const ls=await layerShots(3);imgs.push(...ls.map(x=>x.blob));ids=ls.map(x=>x.p.id);
-      res=await bridgeClaude(buildPrompt(imgs.length,ids),imgs,ids);
+    else{const vw=await claudeViews(5);imgs=vw.imgs;ids=vw.ids;
+      res=await bridgeClaude(buildPrompt(vw),imgs,vw.labels);
       if(res&&Array.isArray(res.parts)){$('status').textContent='Fetching results from your PC…';assets=await pullAssets(res);}}
     if(!res||!Array.isArray(res.parts))throw{code:'invalid_json'};
     const newParts=res.parts.filter(p=>p&&typeof p==='object'),same=JSON.stringify(newParts)===JSON.stringify(S.parts);
-    let doneN=[],placed=[];
+    let doneN=[],placed=[],aligned=[],traced=[],nFeat=null;
     commit(()=>{if(assets)applyAssets(assets);S.parts=newParts;S.feedback=res.feedback||null;S.isExample=false;
+      if(Array.isArray(res.features)){const num=v=>Number.isFinite(+v);S.features=res.features.filter(f=>f&&f.name&&Array.isArray(f.at)&&f.at.length===3&&f.at.every(num)).slice(0,40).map(f=>{const o={name:String(f.name).slice(0,60),at:f.at.map(v=>r1(+v))};
+        if(f.seen&&typeof f.seen==='object'){const pic={};for(const[id,uv]of Object.entries(f.seen)){const p=plane(id);if(p?.image&&Array.isArray(uv)&&uv.length===2&&uv.every(num))pic[id]=uvPic(p,+uv[0],+uv[1]).map(v=>Math.round(v*1e4)/1e4);}if(Object.keys(pic).length)o.pic=pic;}return o;});nFeat=S.features.length;}
       for(const l of (Array.isArray(res.layers)?res.layers:[])){const p=plane(l?.id),g=l?.picture;if(!p||!p.image||!g||typeof g!=='object')continue;const before=JSON.stringify([p.img,p.imgOpacity]);
         imgSet(p,{c:g.center,w:g.width,rot:g.rotate,flip:g.mirror});if(Number.isFinite(+g.opacity))p.imgOpacity=Math.min(1,Math.max(.05,+g.opacity));if(JSON.stringify([p.img,p.imgOpacity])!==before)placed.push('the picture on '+p.name);}
       if(res.model&&typeof res.model==='object'&&!Array.isArray(res.model)){const m=res.model,x={},v3=a=>Array.isArray(a)&&a.length===3&&a.every(v=>Number.isFinite(+v))?a.map(v=>r1(+v)):null;
         if(v3(m.move))x.move=v3(m.move);if(v3(m.turn))x.turn=v3(m.turn);if(Number.isFinite(+m.resize)&&+m.resize>0)x.resize=+m.resize;else if(v3(m.resize)&&m.resize.every(v=>+v>0))x.resize=v3(m.resize);tidyXf(x);
         if(JSON.stringify(x)!==JSON.stringify(S.modelXf||{})){S.modelXf=x;placed.push('the whole model');}}
+      for(const id of (res.align===true?S.planes.filter(p=>p.image).map(p=>p.id):Array.isArray(res.align)?res.align:[])){const p=plane(id);if(p&&fitPic(p))aligned.push(p.name);}
+      for(const id of (Array.isArray(res.trace)?res.trace:[])){const p=plane(id);if(p&&traceLayer(p))traced.push(p.name);}
       for(const r of (Array.isArray(res.feedback?.marks)?res.feedback.marks:[])){if(!r||r.done===false)continue;const m=S.strokes.find(s=>s.kind==='note'&&s.mark===+r.n&&!s.keep&&!s.done);if(m){m.done=true;doneN.push(m.mark);}}});
     const used=[...(res.tool_log||[]).filter(t=>!t.error).map(t=>t.tool),...deskUsed].map(t=>t.replace(/_/g,' '));
-    const meta=(placed.length?'Placed '+placed.join(' and ')+'. ':'')+(same?(placed.length?'':'Model unchanged.'):model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(doneN.length?` Marked ${doneN.map(n=>'#'+n).join(', ')} done.`:'')+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
+    const meta=(nFeat!=null?`Set ${nFeat} feature point${nFeat===1?'':'s'}. `:'')+(aligned.length?`Lined up the picture${aligned.length>1?'s':''} on ${aligned.join(', ')} to the feature points. `:'')+(traced.length?`Traced the picture on ${traced.join(', ')} into a drawing. `:'')+(placed.length?'Placed '+placed.join(' and ')+'. ':'')+(same?(placed.length||aligned.length||traced.length?'':'Model unchanged.'):model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(doneN.length?` Marked ${doneN.map(n=>'#'+n).join(', ')} done.`:'')+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
     $('status').textContent='';pushChat({role:'cl',fb:res.feedback||{summary:'Done.'},meta:meta.trim()});}
   catch(e){$('status').textContent='';pushChat({role:'cl',err:e?.code==='cancelled'?'Stopped.':(CODES[e?.code]||(e?.code==='bridge'?'Your PC reported a problem: '+e.message:'Something went wrong reaching Claude. Try again.'))});
     if(said&&!$('instr').value){$('instr').value=said;S.instruction=said;fitBox();}}
@@ -1103,8 +1234,7 @@ use('mcp').then(async x=>{mcp=x;if(!x)return;let st='prompt';
   if(st==='unavailable')return;$('pcConn').hidden=false;
   if(st==='granted')connInit();else connMsg('Use OpenSCAD, Blender and your image models on your PC through the ShapeJam connector.','Connect to your PC');});
 async function uploadModel(){const gs=exportGeoms();if(!gs.length)return null;return bx().put('mesh',new Blob([stlBin(gs)]),'current model','stl');}
-async function bridgeClaude(prompt,imgs,ids){
-  const labels=['the current 3D view, marks drawn as red numbered circles',...ids.map(id=>`layer ${id} seen straight on`)];
+async function bridgeClaude(prompt,imgs,labels){
   const images=await Promise.all(imgs.map(async(b,i)=>({label:labels[i]||'picture',data:await blobB64(b)})));
   let model_mesh=null;try{model_mesh=await uploadModel();}catch(e){}
   return pollJob(await BX.http.start({kind:'claude',prompt,images,tier:$('tier').value,model_mesh}));}
@@ -1141,9 +1271,9 @@ async function deskWait(job,signal){const t0=Date.now();
     if(v.status==='cancelled')throw Error('the job was stopped');
     $('status').textContent=`${v.progress} (${v.seconds} s)`;
     if(Date.now()-t0>120000)return{status:'still running',job,seconds:v.seconds,note:'Call wait_for_desktop_job with this job id to keep waiting.'};}}
-async function deskSetup(imgs,ids,maxTools){const avail=(bridge.tools||[]).filter(t=>t.available).slice(0,Math.max(0,maxTools-1));if(!avail.length)return null;
+async function deskSetup(pics0,maxTools){const avail=(bridge.tools||[]).filter(t=>t.available).slice(0,Math.max(0,maxTools-1));if(!avail.length)return null;
   $('status').textContent='Sending your views to your PC…';let pics=[],model=null;
-  try{if(avail.some(t=>usesKind(t,'image')))for(let i=0;i<imgs.length;i++)pics.push(`${await BX.mcp.put('image',imgs[i],i?`layer ${ids[i-1]} seen straight on`:'current 3D view')} = ${i?`layer ${ids[i-1]} seen straight on`:'the current 3D view (image 1)'}`);
+  try{if(avail.some(t=>usesKind(t,'image')))for(const d of pics0)pics.push(`${await BX.mcp.put('image',d.blob,d.label)} = ${d.label}`);
     if(avail.some(t=>usesKind(t,'mesh')))model=await uploadModel();}
   catch(e){return null;}
   const tools=avail.map(t=>({name:t.name,description:String(t.description).slice(0,1000),inputSchema:pageSchema(t.input_schema),
@@ -1300,7 +1430,7 @@ $('newP').onclick=async()=>{await saveNow();loadProject(blank(),null);addPlane('
 $('pname').addEventListener('change',e=>{S.name=e.target.value.trim()||'Untitled sketch';save();});
 
 /* ---------- UI wiring ---------- */
-function changed(full=true){rebuildScene();rebuildModel();modelVis();renderLayers();renderParts();renderMarks();renderFit();renderFb();hint();$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;save();}
+function changed(full=true){rebuildScene();rebuildModel();modelVis();renderLayers();renderParts();renderMarks();renderFeats();renderFit();renderFb();hint();$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;save();}
 $('modes').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)setMode(m);});
 $('undo').onclick=undo;$('redo').onclick=redo;$('face').onclick=faceSel;$('flat').onclick=()=>setFlat(!flat);
 $('home').onclick=()=>homeView();
@@ -1312,7 +1442,7 @@ $('askBtn').onclick=()=>{const cs=$('claudeSec');if(cs.classList.contains('shut'
   else if($('app').classList.contains('foldR')){let f={};try{f=JSON.parse(localStorage.getItem('ps-fold')||'{}');}catch(e){}f.R=false;try{localStorage.setItem('ps-fold',JSON.stringify(f));}catch(e){}applyFold();}
   $('instr').focus({preventScroll:true});};
 /* fold either panel to a thin rail; remembered per device */
-const SEC_SHUT={fit:true,ctools:true,json:true};
+const SEC_SHUT={fit:true,ctools:true,json:true,feats:true};
 function secState(){let f={};try{f=JSON.parse(localStorage.getItem('ps-sec')||'{}');}catch(e){}return f;}
 function applySecs(){const f=secState();for(const d of document.querySelectorAll('.sec')){const k=d.dataset.sec,shut=k in f?!!f[k]:!!SEC_SHUT[k];d.classList.toggle('shut',shut);const h=d.querySelector(':scope>.sh');h.setAttribute('role','button');h.tabIndex=0;h.setAttribute('aria-expanded',String(!shut));}}
 function toggleSec(d){const f=secState();f[d.dataset.sec]=!d.classList.contains('shut');try{localStorage.setItem('ps-sec',JSON.stringify(f));}catch(e){}applySecs();}
