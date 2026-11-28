@@ -230,7 +230,7 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <div id="status"></div>
     <div id="live"></div>
     <textarea id="instr" rows="2" placeholder="Message Claude. Ask for a change, or just press Send to build from your sketches. In Annotate mode, each mark adds [#1], [#2]… here."></textarea>
-    <div class="row"><button id="mic">Talk</button><select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><span class="grow"></span><button id="clearChat" title="Start a new conversation">Clear</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
+    <div class="row"><button id="mic">Talk</button><select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><span class="grow"></span><button id="saveChat" title="Save the conversation as a text file">Save</button><button id="clearChat" title="Start a new conversation">Clear</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
     </div>
     </div></div>
   </aside>
@@ -1010,7 +1010,7 @@ function renderChat(scroll){const el=$('chat');if(!el)return;
   el.innerHTML=S.chat.length?S.chat.map((m,i)=>m.role==='me'?`<div class="msg me">${esc(m.text)}</div>`:
     `<div class="msg cl${m.err?' err':''}">${m.err?esc(m.err):fbHtml(m.fb||{},i===lastCl)}${m.meta?`<div class="meta">${esc(m.meta)}</div>`:''}</div>`).join(''):
     '<p class="chatEmpty">Draw on your layers, then tell Claude what you want, or just press Send to build from the sketches.</p>';
-  $('clearChat').hidden=!S.chat.length||!!ctl;typingEl();
+  $('clearChat').hidden=!S.chat.length||!!ctl;$('saveChat').hidden=!S.chat.length;typingEl();
   if(scroll!==false)el.scrollTop=el.scrollHeight;}
 function renderFb(){renderChat(false);}
 /* busy indicator: a typing bubble in the chat with what Claude is doing and for how long, plus marks on the Claude button and heading */
@@ -1023,6 +1023,15 @@ function setBusy(on){clearInterval(busyT);$('composer').classList.toggle('busy',
 function fitBox(){const t=$('instr');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight+2)+'px';}
 $('instr').addEventListener('input',fitBox);
 $('instr').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();if(!$('build').disabled)runClaude();}});
+function chatText(){const t=m=>m.at?new Date(m.at).toLocaleString()+' ':'';const L=['# '+(S.name||'Plane Sketch')+' conversation',''];
+  for(const m of S.chat||[]){if(m.role==='me'){L.push('## '+t(m)+'You','',m.text||'','');continue;}
+    L.push('## '+t(m)+'Claude','');if(m.err){L.push('Error: '+m.err,'');continue;}const f=m.fb||{};if(f.summary)L.push(f.summary,'');
+    const qs=[...(f.question?[f.question]:[]),...(Array.isArray(f.questions)?f.questions:[])].filter(Boolean);for(const q of qs)L.push('Question: '+q);if(qs.length)L.push('');
+    for(const[a,v]of[['X',f.x],['Y',f.y],['Z',f.z]])if(v)L.push(a+': '+v);
+    if(Array.isArray(f.marks))for(const k of f.marks)L.push('#'+k.n+': '+(k.reply||'')+(k.done?' (done)':''));
+    if(f.guessed?.length)L.push('Guessed: '+f.guessed.join('; '));if(m.meta){if(L[L.length-1]!=='')L.push('');L.push('_'+m.meta+'_');}L.push('');}
+  return L.join('\n');}
+$('saveChat').onclick=()=>{if(!S.chat?.length)return;saveFile((S.name||'plane-sketch').replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'-chat.md',chatText(),'text/markdown');};
 $('clearChat').onclick=()=>{if(!S.chat?.length||!confirm('Clear the conversation? The model stays as it is.'))return;S.chat=[];S.feedback=null;renderChat();save();};
 
 /* dictation */
