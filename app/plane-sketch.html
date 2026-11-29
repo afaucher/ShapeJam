@@ -117,6 +117,7 @@ h3{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:500}
 .chatEmpty{color:var(--mute);font-size:13px;text-align:center;margin:auto 8px}
 #composer{flex:none;border-top:1px solid var(--line);padding-top:8px}
 #instr{width:100%;min-height:44px;max-height:160px;resize:none;display:block}
+#chatMenu{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:200px}#chatMenu[hidden]{display:none}#chatMenu label{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px}#chatMenu button{border:0;background:none;text-align:left;min-height:42px;padding:6px 12px;border-radius:7px;justify-content:flex-start}#chatMenu button:hover{background:var(--bg)}
 #composer .row{margin:6px 0 0}#composer .grow{flex:1}
 .ax{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;margin:8px 0}
 .ax b{color:var(--acc)}
@@ -154,6 +155,9 @@ td.good{color:var(--ok)}
 #menu{position:absolute;top:var(--barH,56px);right:max(12px,env(safe-area-inset-right,0px));width:min(380px,calc(100% - 24px));max-height:calc(100% - 70px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 #menu .proj{display:flex;gap:6px;align-items:center;padding:4px 0}
 #menu .proj span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pend{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:25;display:flex;flex-direction:column;gap:6px;max-width:calc(100% - 24px)}
+#pend .pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 8px;box-shadow:0 2px 10px rgba(0,0,0,.12);font-size:13px}
+#pend .pr b{color:var(--acc)}
 #toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:10px;z-index:30;max-width:90%;font-size:13px}
 .note{font-size:12px;color:var(--mute)}
 details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
@@ -210,6 +214,7 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <canvas id="cv"></canvas>
     <div id="overlay"></div>
     <div id="hint"></div>
+    <div id="pend" hidden></div>
     <svg id="edgeSvg" hidden><line id="edgeLn"/></svg>
   </main>
 
@@ -230,8 +235,9 @@ details summary{cursor:pointer;color:var(--mute);margin:10px 0 6px}
     <div id="composer">
     <div id="status"></div>
     <div id="live"></div>
-    <textarea id="instr" rows="2" placeholder="Message Claude. Ask for a change, or just press Send to build from your sketches. In Annotate mode, each mark adds [#1], [#2]… here."></textarea>
-    <div class="row"><button id="mic">Talk</button><select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select><select id="rounds" aria-label="Most rounds Claude takes on its own per Send" title="Most rounds Claude takes on its own per Send"><option value="">Until done</option><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option><option value="10">10 rounds</option><option value="20">20 rounds</option></select><span class="grow"></span><button id="saveChat" title="Save the conversation as a text file">Save</button><button id="clearChat" title="Start a new conversation">Clear</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
+    <textarea id="instr" rows="2" title="Ctrl+Enter sends" placeholder="Message Claude. Ask for a change, or just press Send to build from your sketches. In Annotate mode, each mark adds [#1], [#2]… here."></textarea>
+    <div class="row"><button id="mic">Talk</button><span class="grow"></span><button id="chatMore" class="more" aria-label="More chat options" aria-haspopup="true" title="More">⋯</button><button id="stop" hidden>Stop</button><button id="build" class="primary">Send</button></div>
+    <div id="chatMenu" role="menu" hidden><label>Thinking <select id="tier" aria-label="How hard Claude thinks"><option value="quick">Fast</option><option value="default" selected>Normal</option><option value="complex">Deep</option></select></label><label>Rounds <select id="rounds" aria-label="Most rounds Claude takes on its own per Send" title="Most rounds Claude takes on its own per Send"><option value="">Until done</option><option value="1">1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="5">5 rounds</option><option value="10">10 rounds</option><option value="20">20 rounds</option></select></label><button id="saveChat" title="Save the conversation as a text file">Save</button><button id="clearChat" title="Start a new conversation">Clear</button></div>
     </div>
     </div></div>
   </aside>
@@ -385,7 +391,8 @@ function picContent(p){const i=p.image&&imgInfo[p.image];if(!i?.bbox)return null
 function sketchBox(p){const pts=S.strokes.filter(s=>s.kind==='draw'&&s.plane===p.id).flatMap(s=>s.pts);return pts.length?bb(pts):null;}
 const spanTxt=b=>`u ${r1(b[0])}..${r1(b[2])}, v ${r1(b[1])}..${r1(b[3])}`;
 function traceLayer(p){const i=p?.image&&imgInfo[p.image];if(!i?.main)return null;const px=traceMask(i.main,i.W,i.H);if(px.length<3)return null;
-  const s={id:uid('s'),kind:'draw',plane:p.id,w:1.2,closed:true,src:'trace',pts:px.map(q=>{const t=picUV(p,q[0]/i.W,q[1]/i.H);return[r2(t[0]),r2(t[1]),.5];})};S.strokes.push(s);return s;}
+  S.strokes=S.strokes.filter(x=>!(x.src==='trace'&&x.pending&&x.plane===p.id));
+  const s={id:uid('s'),kind:'draw',plane:p.id,w:1.2,closed:true,src:'trace',pending:true,pts:px.map(q=>{const t=picUV(p,q[0]/i.W,q[1]/i.H);return[r2(t[0]),r2(t[1]),.5];})};S.strokes.push(s);return s;}
 /* labels the user put on the same spot in two views pin that spot exactly */
 function anchors(){const g={};for(const s of S.strokes){if(s.kind!=='note'||!s.keep||!s.text||!s.wpts?.length)continue;const k=s.text.trim().toLowerCase();if(!k)continue;
     const c=s.wpts.map(V3).reduce((a,v)=>a.add(v),new THREE.Vector3()).divideScalar(s.wpts.length),p=s.layer&&plane(s.layer);
@@ -434,7 +441,7 @@ function closeMenu(){$('rowMenu').hidden=true;menuItems=[];}
 function modelVis(){const on=!S.modelHidden;for(const g of [gModel,gPick])for(const o of g.children){if(g===gModel)o.visible=on;o.layers.set(on?0:1);}}
 function strokeObj(s,live){
   if(s.kind==='draw'){const p=plane(s.plane);if(!p)return null;const g=ribbon(s.pts,s.w,s.closed&&!live);if(!g)return null;
-    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:TC.ink,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));m.matrixAutoUpdate=false;m.matrix.copy(F(p).m);return m;}
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:s.pending?TC.acc:TC.ink,transparent:!!s.pending,opacity:s.pending?.85:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));m.matrixAutoUpdate=false;m.matrix.copy(F(p).m);return m;}
   const g=tube(s.wpts,s.w);if(!g){const sp=new THREE.Mesh(new THREE.SphereGeometry(Math.max(1,s.w)),new THREE.MeshBasicMaterial({color:s.done?TC.mute:s.keep?TC.acc:TC.red}));sp.position.copy(V3(s.wpts[0]));return sp;}
   return new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:s.kind==='surf'?TC.ink:s.done?TC.mute:s.keep?TC.acc:TC.red}));
 }
@@ -594,6 +601,12 @@ function fitCheck(){
     out.push(row);}
   return out;}
 let lastFit=[];
+function renderPend(){const el=$('pend');if(!el)return;const ps=S.strokes.filter(s=>s.kind==='draw'&&s.src==='trace'&&s.pending&&plane(s.plane));el.hidden=!ps.length;
+  el.innerHTML=ps.map(s=>`<div class="pr"><span>Traced outline on <b>${esc(plane(s.plane).name)}</b></span><button class="primary" data-tk="${s.id}">Keep</button><button data-tr="${s.id}">Replace my drawing</button><button data-td="${s.id}">Discard</button></div>`).join('');}
+$('pend').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.tk||b.dataset.tr||b.dataset.td,s=S.strokes.find(x=>x.id===id);if(!s)return;
+  if(b.dataset.tk)commit(()=>{delete s.pending;});
+  else if(b.dataset.tr)commit(()=>{S.strokes=S.strokes.filter(x=>x===s||!(x.kind==='draw'&&x.plane===s.plane));delete s.pending;});
+  else commit(()=>{S.strokes=S.strokes.filter(x=>x!==s);});});
 function renderFeats(){const el=$('feats');if(!el)return;const fl=featList(),an=anchors();$('featSum').textContent=fl.length?String(fl.length):'';
   el.innerHTML=fl.length?`<div class="acts"><button data-falign>Align pictures</button><button data-fclr>Clear all</button></div>`+fl.map((x,i)=>`<div class="mk"><span class="grow">${esc(x.name)}${an.some(a=>a.name.toLowerCase()===x.name.toLowerCase())?' (pinned by your label)':''}<br><span class="note">${x.at.map((v,j)=>AXN[j]+' '+r1(v)).join(', ')}${x.f.pic?' · in '+Object.keys(x.f.pic).length+' picture'+(Object.keys(x.f.pic).length>1?'s':''):''}</span></span>${delBtn(`data-fdel="${i}"`,x.name)}</div>`).join('')
     :'<p class="note">Claude adds feature points (wheel centres, ends, ground) when it lines views up. Label the same spot on two layers with the same name to pin it exactly.</p>';}
@@ -788,6 +801,7 @@ function renderLayers(){
       <div class="xg"><label>V</label><button data-img="v,-10">−10</button><button data-img="v,-1">−1</button><input id="liv" type="number" value="${r1(ig.c[1])}" step="1" aria-label="Picture centre up"><button data-img="v,1">+1</button><button data-img="v,10">+10</button></div>
       <div class="row"><label for="liw">Width</label><input id="liw" type="number" value="${r1(ig.w)}" step="1" style="width:80px"><label>mm</label><button data-img="r,-5">−5°</button><button data-img="r,5">+5°</button><span class="note">${r1(ig.rot)}°</span></div>
       <div class="row"><button data-img="f,0">Mirror</button><button data-img="fit,0">Fit layer</button><button id="lnoimg">Remove</button></div>
+      ${(n=>n?`<div class="row"><button id="ltraceDel">Delete traced lines (${n})</button></div>`:'')(S.strokes.filter(x=>x.kind==='draw'&&x.plane===p.id&&x.src==='trace'&&!x.pending).length)}
       <div class="row"><button id="ltrace" title="Turn the outline of what stands out from the background into a drawn stroke">Trace outline</button><button data-img="align,0" title="Fit the picture to the feature points">Align to features</button></div>`;})():'';
   el.innerHTML=`<div class="row"><input id="lname" type="text" value="${esc(p.name)}" style="flex:1" aria-label="Layer name"><span class="note">${esc(RL[p.role]||p.role||'')}</span></div>`
   +chips('layer',tools)+(panel?`<div class="tpanel">${panel}</div>`:'')
@@ -806,7 +820,8 @@ $('app').addEventListener('click',e=>{const t=e.target;const et=t.closest('[data
   else if(t.id==='ldel')delLayer(S.active);
   else if(t.id==='lclear'){const id=S.active;commit(()=>S.strokes=S.strokes.filter(s=>!(s.kind==='draw'&&s.plane===id)));}
   else if(t.id==='lnoimg'){const p=plane(S.active);commit(()=>{delete p.image;delete p.img;});}
-  else if(t.id==='ltrace'){const p=plane(S.active);if(!p?.image)return;picMask(p.image).then(i=>{if(!i?.main){toast("Couldn't find a shape that stands out from the picture's background",3500);return;}commit(()=>traceLayer(p));toast('Traced the outline into a drawing');});}
+  else if(t.id==='ltraceDel'){const id=S.active;commit(()=>S.strokes=S.strokes.filter(x=>!(x.kind==='draw'&&x.plane===id&&x.src==='trace'&&!x.pending)));}
+  else if(t.id==='ltrace'){const p=plane(S.active);if(!p?.image)return;picMask(p.image).then(i=>{if(!i?.main){toast("Couldn't find a shape that stands out from the picture's background",3500);return;}commit(()=>traceLayer(p));toast('Traced the outline. Keep it, use it to replace your drawing, or discard it at the top of the view.',4000);});}
   else if(t.dataset.img==='align,0'){const p=plane(S.active);if(!p?.image)return;if(!(S.features||[]).some(f=>f.pic?.[p.id])){toast('No feature points are placed on this picture yet. Ask Claude to line the views up.',3500);return;}commit(()=>fitPic(p));}
   else if(t.dataset.img){const p=plane(S.active);if(!p?.image)return;const[k,d]=t.dataset.img.split(','),ig=imgGet(p);
     commit(()=>{if(k==='fit')delete p.img;else imgSet(p,k==='u'?{c:[ig.c[0]+ +d,ig.c[1]]}:k==='v'?{c:[ig.c[0],ig.c[1]+ +d]}:k==='r'?{rot:ig.rot+ +d}:{flip:!ig.flip});});}
@@ -1007,7 +1022,8 @@ async function claudeViews(maxImg,type){await prepPics();if(!maxImg)return{imgs:
   const imgs=[],labels=[],desk=[];if(has3d){const b=await toBlob(shotCanvas(1280),type);imgs.push(b);labels.push('the current 3D view, marks drawn as red numbered circles');desk.push({blob:b,label:'the current 3D view'});}
   if(sh){imgs.push(await toBlob(sh,type));labels.push('3-view sheet in world mm');}
   const ls=await layerShots(nL,type,true);for(const l of ls){imgs.push(l.blob);labels.push(`layer ${l.p.id} flat with a mm grid`);}
-  if(nL)for(const l of await layerShots(nL,type,false))desk.push({blob:l.blob,label:`layer ${l.p.id} seen straight on, cropped to the layer`});
+  if(!has3d&&bridge?.via==='mcp')desk.push({blob:await toBlob(shotCanvas(1280),type),label:'the current 3D view'});
+  if(bridge?.via==='mcp'||nL)for(const l of await layerShots(bridge?.via==='mcp'?cand.length:nL,type,false))desk.push({blob:l.blob,label:`layer ${l.p.id} seen straight on, cropped to the layer`});
   return{imgs,labels,ids:ls.map(l=>l.p.id),sheet:!!sh,has3d,desk};}
 
 /* ---------- Claude ---------- */
@@ -1023,7 +1039,7 @@ function claudeAvail(){const st=$('status');
     :bridge?'Your PC is connected, but Claude is not set up on it yet ('+(bridge.claude?.why||'see the README')+'). Desktop tools, building without Claude and export still work.'
     :'Claude answers only when this page is open on claude.ai or served by the desktop bridge on your PC. Building without Claude, editing parts and export still work.';}
 function strokeData(s){let pts=s.pts.map(q=>[q[0],q[1]]),eps=.3;while(pts.length>60&&eps<20){pts=rdp(s.pts.map(q=>[q[0],q[1]]),eps);eps*=1.6;}const b=bb(s.pts);
-  return`${s.id} on ${s.plane}${s.closed?' closed':' open'} bbox u ${r1(b[0])}..${r1(b[2])} v ${r1(b[1])}..${r1(b[3])}: ${JSON.stringify(pts.map(q=>[r1(q[0]),r1(q[1])]))}`;}
+  return`${s.id} on ${s.plane}${s.closed?' closed':' open'}${s.src==='trace'?(s.pending?' (traced from the picture; a preview the user has not kept yet)':' (traced from the picture)'):''} bbox u ${r1(b[0])}..${r1(b[2])} v ${r1(b[1])}..${r1(b[3])}: ${JSON.stringify(pts.map(q=>[r1(q[0]),r1(q[1])]))}`;}
 function buildPrompt(vw={imgs:[],ids:[]}){const nImg=vw.imgs.length,layerIds=vw.ids;
   const L=S.planes.map(p=>{const f=F(p);return`${p.id} "${p.name}" role=${p.role} O=${JSON.stringify(A3(f.O))} U=${JSON.stringify(A3(f.U))} V=${JSON.stringify(A3(f.V))} N=${JSON.stringify(A3(f.N))} size=${p.size}mm view: ${axisMap(p)}${(b=>b?` sketch spans ${spanTxt(b)}`:'')(sketchBox(p))}${p.image&&S.images[p.image]?(()=>{const ig=imgGet(p),pc=picContent(p);return` picture: centre [${r1(ig.c[0])},${r1(ig.c[1])}] width ${r1(ig.w)}mm height ${r1(ig.w/ig.ar)}mm turned ${r1(ig.rot)}°${ig.flip?' mirrored':''} opacity ${p.imgOpacity??.6}${pc?`; what stands out from its background spans ${spanTxt(pc)}`:''}`;})():''}${p.visible?'':' (hidden)'}`;}).join('\n');
   const st=S.strokes.filter(s=>s.kind==='draw').slice(-60).map(strokeData).join('\n')||'none';
@@ -1079,7 +1095,8 @@ HOW TO WORK
 - Views share axes. Each layer says "view: right is …, up is …". Front, Top and Side are orthographic views of one object, so every world axis shows in two of them: X in Front and Top, Z in Front and Side, Y in Top and Side. A feature has one world position, so its X matches in Front and Top, its Z in Front and Side, its Y in Top and Side.
 - Lining up: measure on the grids of the flat layer images and the 3-view sheet, never by eye from the 3D view. First pick the key features (ground contact, wheel or axle centres, pivots, front and back ends, top, corners of big blocks) and settle one world position for each, then build or place. What wins: the user's ANCHORS, then their words and marks, then sketches, then pictures. Sketches are rough guides: if the object looks symmetric (a vehicle left to right), keep it symmetric about its centreline; where views disagree a little, average; where they disagree a lot, pick one and say so.
 - Return those features in "features" every time you line things up, with "seen" giving where each sits in a layer's picture (read off that layer image's grid). To line a picture up, list its layer in "align": the app then fits the picture's centre and width so its features land on their world positions. Check overall size against "what stands out from its background spans". Set "layers" picture values directly only for rotate, mirror, opacity, or when no features are visible.
-- To turn a picture into a drawing, list its layer in "trace": the app traces the outline of what stands out from the background as a closed stroke on that layer (after any placement in this reply). It shows up next round as a stroke you can use as an exact profile.
+- A request for a picture, image or render of the sketch is not a request to build or change the shape. Make the picture with a desktop image tool if DESKTOP TOOLS below has one; otherwise say in feedback that you can't make pictures from here and return "parts" unchanged.
+- To turn a picture into a drawing, list its layer in "trace": the app traces the outline of what stands out from the background as a closed stroke on that layer (after any placement in this reply). It shows as a preview the user then keeps, uses to replace their drawing, or discards; a new trace replaces the previous unkept one on that layer. Trace a layer once per request, again only if its picture changed. It shows up next round as a stroke you can use as an exact profile.
 - To move, turn or resize the whole model at once, return "model" with move, turn and resize (replaces the whole-model placement; {} clears it).
 
 REPLY with only this JSON:
@@ -1094,7 +1111,7 @@ const CODES={not_granted:'Claude was not allowed for this page. Building without
 let askText=null;
 function markText(said){if(!said)return;for(const sen of said.split(/(?<=[.!?\n])\s+/)){const ns=[...sen.matchAll(/\[#(\d+)\]/g)].map(m=>+m[1]);if(!ns.length)continue;const t=sen.replace(/\[#\d+\]/g,'').replace(/\s+/g,' ').trim().replace(/^[,;:\-\s]+/,'').slice(0,120);if(!t)continue;
   for(const n of ns){const m=S.strokes.find(s=>s.kind==='note'&&s.mark===n);if(m&&!m.text)m.text=t;}}}
-function stateHash(){return JSON.stringify([S.parts,S.modelXf,S.planes.map(p=>[p.id,p.img,p.imgOpacity,p.o]),S.features,S.strokes.length,S.strokes.filter(s=>s.done).length]);}
+function stateHash(){return JSON.stringify([S.parts,S.modelXf,S.planes.map(p=>[p.id,p.image,p.img,p.imgOpacity,p.o]),S.features,S.strokes.length,S.strokes.filter(s=>s.done).length]);}
 async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const said=$('instr').value.trim();askText=said;markText(said);
   pushChat({role:'me',text:said||'Build from my sketches.'});$('instr').value='';S.instruction='';fitBox();save();ctl=new AbortController();setBusy(true);$('build').disabled=true;$('stop').hidden=false;$('status').textContent='Preparing views…';
   const seen=new Set([stateHash()]),lim=+$('rounds').value||0;let rnd=1;
@@ -1102,7 +1119,7 @@ async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const s
     if(sample){const lim=await sample.limits().catch(()=>null);const maxImg=lim?.images?.maxCount||0;
       const vw=await claudeViews(maxImg);imgs=vw.imgs;ids=vw.ids;
       let prompt=buildPrompt(vw),dtools;deskUsed=[];
-      if(bridge?.via==='mcp'&&lim?.tools?.maxCount){const d=await deskSetup(vw.desk,lim.tools.maxCount);if(d){prompt+='\n\n'+d.note;dtools=d.tools;}}
+      if(bridge?.via==='mcp'&&lim?.tools?.maxCount){const d=await deskSetup(vw.desk,lim.tools.maxCount,said);if(d){prompt+='\n\n'+d.note;dtools=d.tools;}}
       $('status').textContent='Claude is thinking…';
       res=await sample.json(prompt,{images:imgs.length?imgs:undefined,tools:dtools,modelTier:$('tier').value,signal:ctl.signal,cache:false,onText:({text})=>{$('status').textContent=`Claude is writing the model… (${text.length} characters)`;}});
       if(bridge?.via==='mcp'&&res&&Array.isArray(res.parts)){$('status').textContent='Fetching results from your PC…';assets=await pullAssets(res);}}
@@ -1124,7 +1141,8 @@ async function runClaude(){if((!sample&&!bridge?.claude?.ok)||ctl)return;const s
       for(const id of (Array.isArray(res.trace)?res.trace:[])){const p=plane(id);if(p&&traceLayer(p))traced.push(p.name);}
       for(const r of (Array.isArray(res.feedback?.marks)?res.feedback.marks:[])){if(!r||r.done===false)continue;const m=S.strokes.find(s=>s.kind==='note'&&s.mark===+r.n&&!s.keep&&!s.done);if(m){m.done=true;doneN.push(m.mark);}}});
     const used=[...(res.tool_log||[]).filter(t=>!t.error).map(t=>t.tool),...deskUsed].map(t=>t.replace(/_/g,' '));
-    const meta=(nFeat!=null?`Set ${nFeat} feature point${nFeat===1?'':'s'}. `:'')+(aligned.length?`Lined up the picture${aligned.length>1?'s':''} on ${aligned.join(', ')} to the feature points. `:'')+(traced.length?`Traced the picture on ${traced.join(', ')} into a drawing. `:'')+(placed.length?'Placed '+placed.join(' and ')+'. ':'')+(same?(placed.length||aligned.length||traced.length?'':'Model unchanged.'):model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(doneN.length?` Marked ${doneN.map(n=>'#'+n).join(', ')} done.`:'')+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
+    const newPics=(assets?.lay||[]).map(li=>plane(li.layer)?.name).filter(Boolean);
+    const meta=(nFeat!=null?`Set ${nFeat} feature point${nFeat===1?'':'s'}. `:'')+(aligned.length?`Lined up the picture${aligned.length>1?'s':''} on ${aligned.join(', ')} to the feature points. `:'')+(traced.length?`Traced the picture on ${traced.join(', ')} into a drawing. `:'')+(newPics.length?`Put a new picture on ${newPics.join(', ')}. `:'')+(placed.length?'Placed '+placed.join(' and ')+'. ':'')+(same?(placed.length||aligned.length||traced.length||newPics.length?'':'Model unchanged.'):model.errs.length?`Built with ${model.errs.length} problem(s); send again and Claude will see them.`:`Built ${S.parts.length} part${S.parts.length===1?'':'s'}.`)+(doneN.length?` Marked ${doneN.map(n=>'#'+n).join(', ')} done.`:'')+(used.length?' Used on your PC: '+[...new Set(used)].join(', ')+'.':'');
     const nx=typeof res.next==='string'?res.next.trim().slice(0,300):'',h=stateHash(),stall=seen.has(h);seen.add(h);
     const go=!!nx&&!stall&&!res.feedback?.question&&!(lim&&round>=lim)&&!ctl.signal.aborted;
     const tail=!nx?'':stall?' Stopped: that round changed nothing new.':res.feedback?.question?'':lim&&round>=lim?` Stopped after ${round} round${round>1?'s':''} (your limit). Next would be: ${nx}`:go?` Carrying on: ${nx}`:'';
@@ -1162,7 +1180,7 @@ function setBusy(on){clearInterval(busyT);$('composer').classList.toggle('busy',
   if(on){busy0=Date.now();typingEl();busyT=setInterval(busyTick,500);}else{$('typing')?.remove();$('claudeBusy').textContent='';}}
 function fitBox(){const t=$('instr');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight+2)+'px';}
 $('instr').addEventListener('input',fitBox);
-$('instr').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();if(!$('build').disabled)runClaude();}});
+$('instr').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&(e.ctrlKey||e.metaKey||(!e.shiftKey&&matchMedia('(pointer:fine)').matches))){e.preventDefault();if(!$('build').disabled)runClaude();}});
 function chatText(){const t=m=>m.at?new Date(m.at).toLocaleString()+' ':'';const L=['# '+(S.name||'Plane Sketch')+' conversation',''];
   for(const m of S.chat||[]){if(m.role==='me'){L.push('## '+t(m)+'You','',m.text||'','');continue;}
     L.push('## '+t(m)+'Claude','');if(m.err){L.push('Error: '+m.err,'');continue;}const f=m.fb||{};if(f.summary)L.push(f.summary,'');
@@ -1171,6 +1189,11 @@ function chatText(){const t=m=>m.at?new Date(m.at).toLocaleString()+' ':'';const
     if(Array.isArray(f.marks))for(const k of f.marks)L.push('#'+k.n+': '+(k.reply||'')+(k.done?' (done)':''));
     if(f.guessed?.length)L.push('Guessed: '+f.guessed.join('; '));if(m.meta){if(L[L.length-1]!=='')L.push('');L.push('_'+m.meta+'_');}L.push('');}
   return L.join('\n');}
+function closeChatMenu(){$('chatMenu').hidden=true;}
+$('chatMore').onclick=()=>{const m=$('chatMenu');if(!m.hidden){closeChatMenu();return;}m.hidden=false;const r=$('chatMore').getBoundingClientRect(),w=m.offsetWidth||210,h=m.offsetHeight||200;let y=r.top-h-4;if(y<8)y=r.bottom+4;m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';m.style.top=y+'px';};
+document.addEventListener('pointerdown',e=>{if(!$('chatMenu').hidden&&!e.target.closest('#chatMenu,#chatMore'))closeChatMenu();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('chatMenu').hidden)closeChatMenu();});
+$('chatMenu').addEventListener('click',e=>{if(e.target.closest('button'))closeChatMenu();});
 $('saveChat').onclick=()=>{if(!S.chat?.length)return;saveFile((S.name||'plane-sketch').replace(/[^\w-]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'-chat.md',chatText(),'text/markdown');};
 $('clearChat').onclick=()=>{if(!S.chat?.length||!confirm('Clear the conversation? The model stays as it is.'))return;S.chat=[];S.feedback=null;renderChat();save();};
 
@@ -1280,7 +1303,10 @@ async function deskWait(job,signal){const t0=Date.now();
     if(v.status==='cancelled')throw Error('the job was stopped');
     $('status').textContent=`${v.progress} (${v.seconds} s)`;
     if(Date.now()-t0>120000)return{status:'still running',job,seconds:v.seconds,note:'Call wait_for_desktop_job with this job id to keep waiting.'};}}
-async function deskSetup(pics0,maxTools){const avail=(bridge.tools||[]).filter(t=>t.available).slice(0,Math.max(0,maxTools-1));if(!avail.length)return null;
+const wantsPic=t=>/\b(image|images|picture|pictures|photo|render|rendering|illustration|concept art|redraw)\b/i.test(t||'');
+const makesPic=t=>/(^|_)to_image$|text_to_image|image_gen|^image_edit/.test(t.name);
+async function deskSetup(pics0,maxTools,said){const all=(bridge.tools||[]).filter(t=>t.available),pic=wantsPic(said);
+  const avail=[...all].sort((a,b)=>(pic?(makesPic(b)-makesPic(a)):0)).slice(0,Math.max(0,maxTools-1));if(!avail.length)return null;
   $('status').textContent='Sending your views to your PC…';let pics=[],model=null;
   try{if(avail.some(t=>usesKind(t,'image')))for(const d of pics0)pics.push(`${await BX.mcp.put('image',d.blob,d.label)} = ${d.label}`);
     if(avail.some(t=>usesKind(t,'mesh')))model=await uploadModel();}
@@ -1293,6 +1319,7 @@ async function deskSetup(pics0,maxTools){const avail=(bridge.tools||[]).filter(t
 - A tool that makes a mesh returns its id (like "b1a2b3c4d") and bounding box in millimetres. Put it in the model with a mesh part: {"type":"mesh","mesh":"<id>","position":[0,0,0],"rotate":[0,0,0],"scale":1,"op":"add","id":"...","note":"..."}. Meshes from OpenSCAD and Blender are already in model coordinates (Z up); meshes from image models come back at their own scale and position, so scale and move them to fit the sketches.
 - Prefer built-in parts whenever they can express the shape, because they follow the user's strokes exactly and stay editable. Use OpenSCAD for precise mechanical detail (threads, chamfers, fillets, patterns, text), Blender to smooth, remesh, thicken or simplify a mesh, and image tools when the user asks for them.
 - Desktop programs are slow, so call a tool only when it clearly helps, and never call the same thing twice to compare. If a tool comes back "still running", call wait_for_desktop_job.
+- When the user asks for a picture, image or render, they want a picture, not a shape: make it with ${avail.some(makesPic)?avail.filter(makesPic).map(t=>t.name).join(' or '):'an image tool (none is available in this request, so say so)'} from the layer or view they mean, put it on that layer with layer_images, and return "parts" unchanged unless they also asked for a shape change.
 - You can't see pictures a tool makes. To put one on a layer for the user to trace, add "layer_images":[{"layer":"L1","image":"<image id>","opacity":0.6}] to your JSON reply.
 PICTURES you can pass to tools: ${pics.join('; ')||'none'}${model?`\nTHE CURRENT MODEL as one mesh, for tools that edit a mesh: ${model}`:''}`};}
 
@@ -1439,7 +1466,7 @@ $('newP').onclick=async()=>{await saveNow();loadProject(blank(),null);addPlane('
 $('pname').addEventListener('change',e=>{S.name=e.target.value.trim()||'Untitled sketch';save();});
 
 /* ---------- UI wiring ---------- */
-function changed(full=true){rebuildScene();rebuildModel();modelVis();renderLayers();renderParts();renderMarks();renderFeats();renderFit();renderFb();hint();$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;save();}
+function changed(full=true){renderPend();rebuildScene();rebuildModel();modelVis();renderLayers();renderParts();renderMarks();renderFeats();renderFit();renderFb();hint();$('undo').disabled=!hist.length;$('redo').disabled=!fut.length;save();}
 $('modes').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)setMode(m);});
 $('undo').onclick=undo;$('redo').onclick=redo;$('face').onclick=faceSel;$('flat').onclick=()=>setFlat(!flat);
 $('home').onclick=()=>homeView();
